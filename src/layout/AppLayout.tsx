@@ -1,38 +1,25 @@
-import { SidebarProvider, useSidebar } from "../context/SidebarContext";
+import { useState } from "react";
 import { Outlet } from "react-router";
-import AppHeader from "./AppHeader";
-import Backdrop from "./Backdrop";
-import AppSidebar from "./AppSidebar";
+import { Sidebar } from "./Sidebar";
+import { Topbar } from "./Topbar";
 
-const LayoutContent: React.FC = () => {
-  const { isExpanded, isHovered, isMobileOpen } = useSidebar();
+export default function AppLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen xl:flex">
-      <div>
-        <AppSidebar />
-        <Backdrop />
-      </div>
-      <div
-        className={`flex-1 transition-all duration-300 ease-in-out ${
-          isExpanded || isHovered ? "lg:ml-[290px]" : "lg:ml-[90px]"
-        } ${isMobileOpen ? "ml-0" : ""}`}
-      >
-        <AppHeader />
-        <div className="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
-          <Outlet />
-        </div>
+    <div className="min-h-dvh">
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex min-h-dvh flex-col lg:pl-72">
+        <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1400px]">
+            <Outlet />
+          </div>
+        </main>
+        <footer className="border-t border-line/60 px-4 py-4 text-center text-[0.7rem] tracking-wide text-cream/35 sm:px-6 lg:px-8">
+          Dynameis · Sociedad de Jóvenes San Pablo
+        </footer>
       </div>
     </div>
   );
-};
-
-const AppLayout: React.FC = () => {
-  return (
-    <SidebarProvider>
-      <LayoutContent />
-    </SidebarProvider>
-  );
-};
-
-export default AppLayout;
+}

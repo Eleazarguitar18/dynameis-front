@@ -1,11 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#120607" />
+    <meta
+      name="description"
+      content="Dynameis · Gestión de jóvenes, comunicados y WhatsApp para la Sociedad de Jóvenes San Pablo."
+    />
+    <title>Dynameis · Sociedad de Jóvenes San Pablo</title>
+    <script>
+      (function () {
+        try {
+          var guardado = localStorage.getItem("dynameis.tema");
+          var tema = guardado === "light" || guardado === "dark" ? guardado : "dark";
+          document.documentElement.dataset.theme = tema;
+          document.documentElement.style.colorScheme = tema;
+        } catch (e) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,56 +1,147 @@
-import  { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+import { api, getApiErrorMessage, tokenStore } from "../api/http";
 
-interface User {
+export type RolNombre = "Administrador" | "Operador" | "Usuario";
+
+export interface UsuarioSesion {
   id: number;
   name: string;
   email: string;
-  roleName: string;
+  roleName: RolNombre | string;
+  role: { id: number; nombre: string };
+  persona: {
+    id: number;
+    nombres: string;
+    p_apellido: string;
+    s_apellido: string | null;
+    celular: string | null;
+  } | null;
 }
 
-interface AuthContextType {
-  user: User | null;
-  login: (userData: User, token: string, refreshToken: string) => void;
+interface LoginResponse {
+  access_token: string;
+  refresh_token: string;
+  user: UsuarioSesion;
+}
+
+interface AuthContextValue {
+  user: UsuarioSesion | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  isAuthenticated: boolean;
+  refreshProfile: () => Promise<void>;
+  isAdmin: boolean;
+  canWrite: boolean;
+  canManageWhatsapp: boolean;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<UsuarioSesion | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Al cargar la app, recuperamos el usuario si existe en localStorage
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
+  const refreshProfile = useCallback(async () => {
+    if (!tokenStore.access()) {
+      setUser(null);
+      return;
+    }
+    try {
+      const { data } = await api.get<UsuarioSesion>("/auth/profile");
+      setUser(data);
+    } catch {
+      tokenStore.clear();
+      setUser(null);
     }
   }, []);
 
-  const login = (userData: User, token: string, refreshToken: string) => {
-    setUser(userData);
-    localStorage.setItem("token", token);
-    localStorage.setItem("refreshToken", refreshToken);
-    localStorage.setItem("user", JSON.stringify(userData)); // Guardamos objeto para persistencia
-  };
+  useEffect(() => {
+    let activo = true;
+    const iniciar = async () => {
+      if (!tokenStore.access()) {
+        if (activo) {
+          setUser(null);
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const { data } = await api.get<UsuarioSesion>("/auth/profile");
+        if (activo) setUser(data);
+      } catch {
+        tokenStore.clear();
+        if (activo) setUser(null);
+      } finally {
+        if (activo) setLoading(false);
+      }
+    };
+    void iniciar();
+    return () => {
+      activo = false;
+    };
+  }, []);
 
-  const logout = () => {
+  useEffect(() => {
+    const onExpirada = () => {
+      tokenStore.clear();
+      setUser(null);
+    };
+    window.addEventListener("dynameis:session-expired", onExpirada);
+    return () =>
+      window.removeEventListener("dynameis:session-expired", onExpirada);
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    try {
+      const { data } = await api.post<LoginResponse>("/auth/login", {
+        email: email.trim(),
+        password,
+      });
+      tokenStore.set(data.access_token, data.refresh_token);
+      setUser(data.user);
+    } catch (error) {
+      throw new Error(
+        getApiErrorMessage(error, "No se pudo iniciar sesión."),
+      );
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    tokenStore.clear();
     setUser(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
-    window.location.href = "/signin";
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  const value = useMemo<AuthContextValue>(() => {
+    const roleName = user?.roleName ?? "";
+    const isAdmin = roleName === "Administrador";
+    const canWrite = isAdmin || roleName === "Operador";
+    return {
+      user,
+      loading,
+      login,
+      logout,
+      refreshProfile,
+      isAdmin,
+      canWrite,
+      canManageWhatsapp: isAdmin,
+    };
+  }, [user, loading, login, logout, refreshProfile]);
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth debe usarse dentro de AuthProvider");
-  return context;
-};
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth debe usarse dentro de AuthProvider.");
+  }
+  return ctx;
+}
