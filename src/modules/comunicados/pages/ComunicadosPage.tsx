@@ -114,6 +114,18 @@ export default function ComunicadosPage() {
     }
   }, [searchParams, setSearchParams, canWrite, navigate]);
 
+  useEffect(() => {
+    const envioParam = searchParams.get("envio");
+    if (!envioParam) return;
+    const envioId = Number(envioParam);
+    if (!Number.isFinite(envioId) || envioId <= 0) return;
+    setTab("envios");
+    setEnvioDetalleId(envioId);
+    const next = new URLSearchParams(searchParams);
+    next.delete("envio");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const cargarComunicados = useCallback(
     async (silencioso = false) => {
       if (silencioso) setRefrescando(true);

@@ -23,6 +23,12 @@ const ComunicadosPage = lazy(
 const ComunicadoNuevoPage = lazy(
   () => import("./modules/comunicados/pages/ComunicadoNuevoPage"),
 );
+const ComunicadoManualPage = lazy(
+  () => import("./modules/comunicados/pages/ComunicadoManualPage"),
+);
+const ComunicadoEditarPage = lazy(
+  () => import("./modules/comunicados/pages/ComunicadoEditarPage"),
+);
 const CampamentosPage = lazy(
   () => import("./modules/campamentos/pages/CampamentosPage"),
 );
@@ -72,6 +78,22 @@ export default function App() {
                       element={
                         <RoleGuard roles={["Administrador", "Operador"]}>
                           <ComunicadoNuevoPage />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="/comunicados/nuevo/manual"
+                      element={
+                        <RoleGuard roles={["Administrador", "Operador"]}>
+                          <ComunicadoManualPage />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="/comunicados/:id/editar"
+                      element={
+                        <RoleGuard roles={["Administrador", "Operador"]}>
+                          <ComunicadoEditarPage />
                         </RoleGuard>
                       }
                     />
