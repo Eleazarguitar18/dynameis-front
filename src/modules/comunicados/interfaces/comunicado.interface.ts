@@ -20,6 +20,7 @@ export interface Comunicado {
   bg_custom?: string | null;
   tiene_bg_custom: boolean;
   scrim: number;
+  mostrar_iconos: boolean;
   participantes: ComunicadoParticipante[];
   estado: boolean;
   created_at: string;
@@ -51,6 +52,7 @@ export interface ComunicadoPayload {
   bg_mode?: BgMode;
   bg_custom?: string;
   scrim?: number;
+  mostrar_iconos?: boolean;
   participantes?: ParticipantePayload[];
 }
 
