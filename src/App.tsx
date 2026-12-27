@@ -20,6 +20,9 @@ const JovenesPage = lazy(() => import("./modules/jovenes/pages/JovenesPage"));
 const ComunicadosPage = lazy(
   () => import("./modules/comunicados/pages/ComunicadosPage"),
 );
+const ComunicadoNuevoPage = lazy(
+  () => import("./modules/comunicados/pages/ComunicadoNuevoPage"),
+);
 const CampamentosPage = lazy(
   () => import("./modules/campamentos/pages/CampamentosPage"),
 );
@@ -64,6 +67,14 @@ export default function App() {
                     <Route path="/dashboard" element={<DashboardPage />} />
                     <Route path="/jovenes" element={<JovenesPage />} />
                     <Route path="/comunicados" element={<ComunicadosPage />} />
+                    <Route
+                      path="/comunicados/nuevo"
+                      element={
+                        <RoleGuard roles={["Administrador", "Operador"]}>
+                          <ComunicadoNuevoPage />
+                        </RoleGuard>
+                      }
+                    />
                     <Route path="/campamentos" element={<CampamentosPage />} />
                     <Route
                       path="/whatsapp"
