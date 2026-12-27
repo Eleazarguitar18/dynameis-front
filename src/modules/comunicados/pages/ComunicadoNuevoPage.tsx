@@ -247,7 +247,7 @@ export default function ComunicadoNuevoPage() {
           <PageHeader
             eyebrow="Comunicación"
             title="Revisa y envía tu comunicado"
-            subtitle="Esta es la vista previa exacta del afiche y del mensaje. Si te gusta, envíalo directamente; si quieres cambiar algo, pasa a la vista de edición."
+            subtitle="Esta es la vista previa exacta del afiche y del mensaje. Es un comunicado general: al enviarlo elegirás a qué jóvenes del registro mandarlo. Si quieres cambiar algo, pasa a la vista de edición."
           />
           <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
             <div className="lg:sticky lg:top-0 lg:self-start">
@@ -407,10 +407,12 @@ export default function ComunicadoNuevoPage() {
               </div>
               <p className="text-xs leading-relaxed text-muted">
                 <strong className="text-cream/75">Enviar por WhatsApp</strong>{" "}
-                guarda el comunicado y abre la selección de destino.{" "}
+                guarda el comunicado y abre la selección de jóvenes
+                destinatarios.{" "}
                 <strong className="text-cream/75">Editar manualmente</strong>{" "}
                 abre la vista de edición con todo precargado para que cambies lo
-                que quieras y luego lo envíes.
+                que quieras (incluidos participantes en el afiche, si lo
+                necesitas) y luego lo envíes.
               </p>
             </div>
           </div>
@@ -430,8 +432,10 @@ export default function ComunicadoNuevoPage() {
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted">
                   Describe tu idea y la IA propondrá 2 versiones del comunicado.
-                  Todavía no se guarda nada: primero verás la vista previa y
-                  luego decidirás si lo envías o lo editas.
+                  Sirve para comunicados generales (sin participantes en el
+                  afiche): al enviar elegirás a qué jóvenes del registro
+                  mandarlo. Todavía no se guarda nada: primero verás la vista
+                  previa y luego decidirás si lo envías o lo editas.
                 </p>
                 <label className="field-label mt-3" htmlFor="com-ia-idea">
                   Tu idea
@@ -592,7 +596,8 @@ export default function ComunicadoNuevoPage() {
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     Abre la vista de edición con el formulario vacío para
-                    escribir el comunicado manualmente.
+                    escribir el comunicado manualmente, con o sin participantes
+                    en el afiche.
                   </p>
                 </div>
                 <button

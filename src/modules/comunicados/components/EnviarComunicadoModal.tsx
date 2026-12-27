@@ -51,7 +51,7 @@ const DESTINOS: Array<{
   {
     valor: "jovenes",
     label: "Jóvenes",
-    descripcion: "Participantes seleccionados",
+    descripcion: "Elige jóvenes del registro",
     icon: Users,
   },
   {
@@ -81,6 +81,7 @@ export function EnviarComunicadoModal({
 
   const [jovenes, setJovenes] = useState<ParticipanteOpcion[]>([]);
   const [cargandoJovenes, setCargandoJovenes] = useState(false);
+  const [busquedaJoven, setBusquedaJoven] = useState("");
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
 
   const [grupos, setGrupos] = useState<GrupoWhatsapp[]>([]);
@@ -109,6 +110,7 @@ export function EnviarComunicadoModal({
     setGrupos([]);
     setGruposError(null);
     setJovenes([]);
+    setBusquedaJoven("");
     const iniciales = (comunicado.participantes ?? [])
       .filter((p) => p.seleccionado && p.id_joven)
       .map((p) => Number(p.id_joven));
@@ -238,9 +240,34 @@ export function EnviarComunicadoModal({
       return next;
     });
 
+  const jovenesFiltrados = useMemo(() => {
+    const q = busquedaJoven.trim().toLowerCase();
+    if (!q) return jovenes;
+    return jovenes.filter((j) =>
+      `${j.alias ?? ""} ${j.nombre_completo} ${j.celular ?? ""}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [jovenes, busquedaJoven]);
+
+  const vinculadosSeleccionados = useMemo(
+    () =>
+      (comunicado?.participantes ?? []).filter(
+        (p) => p.seleccionado && p.id_joven,
+      ).length,
+    [comunicado],
+  );
+
   const sinCelular = useMemo(
     () =>
       jovenes.filter((j) => seleccionados.has(j.id) && !j.celular).length,
+    [jovenes, seleccionados],
+  );
+
+  const noReciben = useMemo(
+    () =>
+      jovenes.filter((j) => seleccionados.has(j.id) && !j.recibe_comunicados)
+        .length,
     [jovenes, seleccionados],
   );
 
@@ -462,7 +489,7 @@ export function EnviarComunicadoModal({
 
         {destino === "jovenes" ? (
           <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-cream/85">
                 Jóvenes seleccionados:{" "}
                 <strong className="text-gold-light">
@@ -475,10 +502,14 @@ export function EnviarComunicadoModal({
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() =>
-                      setSeleccionados(new Set(jovenes.map((j) => j.id)))
+                      setSeleccionados((prev) => {
+                        const next = new Set(prev);
+                        jovenesFiltrados.forEach((j) => next.add(j.id));
+                        return next;
+                      })
                     }
                   >
-                    Todos
+                    {busquedaJoven.trim() ? "Seleccionar visibles" : "Todos"}
                   </button>
                   <button
                     type="button"
@@ -490,6 +521,11 @@ export function EnviarComunicadoModal({
                 </div>
               ) : null}
             </div>
+            <p className="mb-2 text-xs leading-relaxed text-muted">
+              {vinculadosSeleccionados > 0
+                ? "Se preseleccionaron los participantes del comunicado; puedes ajustar la lista."
+                : "Elige uno o más jóvenes del registro como destinatarios. El comunicado no necesita tener participantes en el afiche."}
+            </p>
             {cargandoJovenes ? (
               <p className="flex items-center gap-2 rounded-xl border border-line px-3 py-4 text-sm text-muted">
                 <Spinner size={14} /> Cargando jóvenes...
@@ -499,52 +535,90 @@ export function EnviarComunicadoModal({
                 No hay jóvenes registrados para seleccionar.
               </p>
             ) : (
-              <div className="max-h-64 overflow-y-auto rounded-xl border border-line bg-black/15 p-1.5">
-                <ul className="space-y-0.5">
-                  {jovenes.map((j) => {
-                    const marcado = seleccionados.has(j.id);
-                    return (
-                      <li key={j.id}>
-                        <label
-                          className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition ${
-                            marcado ? "bg-gold/[0.08]" : "hover:bg-white/[0.03]"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={marcado}
-                            onChange={() => toggleJoven(j.id)}
-                            className="h-4 w-4 accent-gold"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-cream">
-                              {j.alias?.trim() || j.nombre_completo}
-                            </span>
-                            <span className="block truncate text-xs text-muted">
-                              {j.nombre_completo}
-                              {j.celular ? ` · ${j.celular}` : " · Sin celular"}
-                            </span>
-                          </span>
-                          {marcado && !j.celular ? (
-                            <span className="badge badge-amber shrink-0">
-                              Sin celular
-                            </span>
-                          ) : null}
-                          {marcado && !j.recibe_comunicados ? (
-                            <span className="badge badge-muted shrink-0">
-                              No recibe
-                            </span>
-                          ) : null}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+              <>
+                <div className="relative mb-2">
+                  <Users
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-cream/35"
+                  />
+                  <label className="sr-only" htmlFor="env-buscar-joven">
+                    Buscar joven por nombre, alias o celular
+                  </label>
+                  <input
+                    id="env-buscar-joven"
+                    type="search"
+                    className="field-input pl-9 text-sm"
+                    placeholder="Buscar por nombre, alias o celular..."
+                    value={busquedaJoven}
+                    onChange={(e) => setBusquedaJoven(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="max-h-64 overflow-y-auto rounded-xl border border-line bg-black/15 p-1.5">
+                  {jovenesFiltrados.length === 0 ? (
+                    <p className="px-3 py-4 text-center text-sm text-muted">
+                      Ningún joven coincide con la búsqueda.
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5">
+                      {jovenesFiltrados.map((j) => {
+                        const marcado = seleccionados.has(j.id);
+                        return (
+                          <li key={j.id}>
+                            <label
+                              className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition ${
+                                marcado
+                                  ? "bg-gold/[0.08]"
+                                  : "hover:bg-white/[0.03]"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={marcado}
+                                onChange={() => toggleJoven(j.id)}
+                                className="h-4 w-4 accent-gold"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm text-cream">
+                                  {j.alias?.trim() || j.nombre_completo}
+                                </span>
+                                <span className="block truncate text-xs text-muted">
+                                  {j.nombre_completo}
+                                  {j.celular
+                                    ? ` · ${j.celular}`
+                                    : " · Sin celular"}
+                                </span>
+                              </span>
+                              {j.recibe_comunicados === false ? (
+                                <span className="badge badge-muted shrink-0">
+                                  No recibe
+                                </span>
+                              ) : null}
+                              {!j.celular ? (
+                                <span className="badge badge-amber shrink-0">
+                                  Sin celular
+                                </span>
+                              ) : null}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </>
             )}
             {seleccionados.size === 0 ? (
               <p className="mt-2 text-xs text-amber-100/75">
                 Selecciona al menos un joven para enviar.
+              </p>
+            ) : noReciben > 0 ? (
+              <p className="mt-2 text-xs text-amber-100/75">
+                {noReciben}{" "}
+                {noReciben === 1
+                  ? "joven seleccionado no está marcado para recibir comunicados"
+                  : "jóvenes seleccionados no están marcados para recibir comunicados"}
+                ; se marcarán como fallidos.
               </p>
             ) : sinCelular > 0 ? (
               <p className="mt-2 text-xs text-amber-100/75">
@@ -619,9 +693,10 @@ export function EnviarComunicadoModal({
         ) : null}
 
         <div className="rounded-xl border border-line/70 bg-black/15 px-3.5 py-3 text-xs leading-relaxed text-muted">
-          Los envíos se procesan en cola, uno por uno y con pausas para cuidar
-          la cuenta de WhatsApp. Recibirás el progreso en tiempo real y podrás
-          reintentar los destinos fallidos desde el detalle del envío.
+          Los envíos se procesan en cola, uno por uno, con pausas aleatorias,
+          simulación de escritura y un límite diario para cuidar la cuenta de
+          WhatsApp. Recibirás el progreso en tiempo real y podrás reintentar
+          los destinos fallidos desde el detalle del envío.
         </div>
 
         {error ? (

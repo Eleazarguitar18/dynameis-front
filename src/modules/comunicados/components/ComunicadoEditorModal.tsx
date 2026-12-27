@@ -48,7 +48,7 @@ interface ComunicadoEditorModalProps {
   open: boolean;
   comunicado: Comunicado | null;
   onClose: () => void;
-  onSaved: (c: Comunicado) => void;
+  onSaved: (c: Comunicado, meta?: { enviando?: boolean }) => void;
   onSend?: (c: Comunicado) => void;
   variant?: "modal" | "page";
 }
@@ -449,7 +449,9 @@ export function ComunicadoEditorModal({
     }
   };
 
-  const validarYGuardar = async (): Promise<Comunicado | null> => {
+  const validarYGuardar = async (
+    enviando = false,
+  ): Promise<Comunicado | null> => {
     setError(null);
     if (!titulo.trim()) {
       setError("El título del comunicado es obligatorio.");
@@ -465,7 +467,7 @@ export function ComunicadoEditorModal({
           ? "Comunicado actualizado correctamente."
           : "Comunicado guardado correctamente. Ya puedes enviarlo por WhatsApp.",
       );
-      onSaved(guardado);
+      onSaved(guardado, { enviando });
       if (variant === "modal") onClose();
       return guardado;
     } catch (err) {
@@ -487,7 +489,7 @@ export function ComunicadoEditorModal({
     if (!onSend || guardando || preparandoEnvio) return;
     setPreparandoEnvio(true);
     try {
-      const guardado = await validarYGuardar();
+      const guardado = await validarYGuardar(true);
       if (guardado) onSend(guardado);
     } finally {
       setPreparandoEnvio(false);
@@ -528,7 +530,7 @@ export function ComunicadoEditorModal({
         )}
         {comunicado ? "Guardar cambios" : "Guardar comunicado"}
       </button>
-      {variant === "page" && comunicado && onSend ? (
+      {variant === "page" && onSend ? (
         <button
           type="button"
           className="btn btn-wa"
@@ -540,7 +542,11 @@ export function ComunicadoEditorModal({
           ) : (
             <Send size={16} />
           )}
-          {preparandoEnvio ? "Preparando envío..." : "Enviar por WhatsApp"}
+          {preparandoEnvio
+            ? "Preparando envío..."
+            : comunicado
+              ? "Enviar por WhatsApp"
+              : "Guardar y enviar por WhatsApp"}
         </button>
       ) : null}
     </>
@@ -671,16 +677,21 @@ export function ComunicadoEditorModal({
               ) : null}
               <p className="mt-1.5 text-xs text-muted">
                 Si lo dejas vacío, se genera automáticamente con el título,
-                motivo, fecha, lugar y participantes seleccionados.
+                motivo, fecha, lugar y participantes seleccionados. Para un
+                comunicado general no necesitas agregar participantes.
               </p>
             </div>
 
             <div className="gold-rule" />
 
             <section>
-              <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
-                <Users size={15} /> Participantes
+              <h3 className="mb-1 flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
+                <Users size={15} /> Participantes en el afiche (opcional)
               </h3>
+              <p className="mb-3 text-xs leading-relaxed text-muted">
+                Déjalo vacío para un comunicado general. Los destinatarios de
+                WhatsApp se eligen al momento de enviar.
+              </p>
 
               {/* Selector desde Jóvenes */}
               <div className="relative" ref={opcionesRef}>
@@ -794,9 +805,10 @@ export function ComunicadoEditorModal({
               </div>
 
               {participantes.length === 0 ? (
-                <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-3 text-sm text-muted">
-                  Aún no hay participantes. Agrégalos desde el registro de
-                  Jóvenes o escribe un nombre libre.
+                <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-3 text-sm leading-relaxed text-muted">
+                  Este será un comunicado general, sin sección de participantes
+                  en el afiche. Si quieres que aparezcan nombres, agrégalos
+                  desde el registro de Jóvenes o escríbelos como nombre libre.
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2">
@@ -1196,7 +1208,7 @@ export function ComunicadoEditorModal({
           subtitle={
             comunicado
               ? "Ajusta lo que necesites y revisa la vista previa. Al guardar o enviar se aplican tus cambios."
-              : "Completa los datos, agrega participantes y revisa la vista previa antes de guardarlo."
+              : "Completa los datos, agrega participantes si quieres que aparezcan en el afiche y revisa la vista previa antes de guardarlo."
           }
         />
         {formulario}
@@ -1212,7 +1224,7 @@ export function ComunicadoEditorModal({
       open={open}
       onClose={cerrar}
       title={comunicado ? "Editar comunicado" : "Nuevo comunicado"}
-      description="Completa los datos, agrega participantes y revisa la vista previa antes de guardar."
+      description="Completa los datos, agrega participantes si quieres que aparezcan en el afiche y revisa la vista previa antes de guardar."
       size="xl"
       footer={acciones}
     >

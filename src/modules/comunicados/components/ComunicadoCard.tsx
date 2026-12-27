@@ -4,6 +4,7 @@ import {
   Eye,
   ImageOff,
   MapPin,
+  Megaphone,
   Pencil,
   Send,
   Trash2,
@@ -168,10 +169,16 @@ export function ComunicadoCard({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="badge badge-gold">
-            <Users size={11} /> {activos.length}{" "}
-            {activos.length === 1 ? "participante" : "participantes"}
-          </span>
+          {activos.length > 0 ? (
+            <span className="badge badge-gold">
+              <Users size={11} /> {activos.length}{" "}
+              {activos.length === 1 ? "participante" : "participantes"}
+            </span>
+          ) : (
+            <span className="badge badge-muted">
+              <Megaphone size={11} /> Comunicado general
+            </span>
+          )}
           {vinculados > 0 ? (
             <span className="badge badge-muted">
               {vinculados} del registro
