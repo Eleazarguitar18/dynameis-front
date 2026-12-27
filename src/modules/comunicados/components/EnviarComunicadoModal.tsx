@@ -4,8 +4,10 @@ import { Link } from "react-router";
 import {
   AlertTriangle,
   Check,
+  Eye,
   Loader2,
   MessageCircle,
+  RefreshCw,
   Send,
   Smartphone,
   Users,
@@ -90,6 +92,12 @@ export function EnviarComunicadoModal({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewCargando, setPreviewCargando] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewRefresh, setPreviewRefresh] = useState(0);
+  const comunicadoId = comunicado?.id ?? null;
+
   // Reinicio al abrir.
   useEffect(() => {
     if (!open || !comunicado) return;
@@ -106,6 +114,45 @@ export function EnviarComunicadoModal({
       .map((p) => Number(p.id_joven));
     setSeleccionados(new Set(iniciales));
   }, [open, comunicado]);
+
+  // Vista previa del afiche que se enviará.
+  useEffect(() => {
+    if (!open || !comunicadoId) {
+      setPreviewUrl(null);
+      setPreviewError(null);
+      setPreviewCargando(false);
+      return;
+    }
+    let activo = true;
+    let objectUrl: string | null = null;
+    setPreviewUrl(null);
+    setPreviewError(null);
+    setPreviewCargando(true);
+    void comunicadosService
+      .imagenBlob(comunicadoId)
+      .then(({ blob }) => {
+        if (!activo) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      })
+      .catch((err) => {
+        if (activo) {
+          setPreviewError(
+            getApiErrorMessage(
+              err,
+              "No se pudo cargar la vista previa del afiche.",
+            ),
+          );
+        }
+      })
+      .finally(() => {
+        if (activo) setPreviewCargando(false);
+      });
+    return () => {
+      activo = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, comunicadoId, previewRefresh]);
 
   // Estado de WhatsApp al abrir.
   useEffect(() => {
@@ -252,7 +299,7 @@ export function EnviarComunicadoModal({
           ? `«${comunicado.titulo}» se enviará como imagen PNG acompañada del mensaje.`
           : undefined
       }
-      size="lg"
+      size="xl"
       footer={
         <>
           <button
@@ -279,7 +326,65 @@ export function EnviarComunicadoModal({
         </>
       }
     >
-      <form id="enviar-comunicado-form" onSubmit={submit} className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,270px)_minmax(0,1fr)]">
+        <aside className="space-y-3 lg:sticky lg:top-0 lg:self-start">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-light">
+            <Eye size={14} /> Vista previa del afiche
+          </p>
+          <div className="overflow-hidden rounded-xl border border-line-strong bg-input">
+            <div className="aspect-[3/4] w-full">
+              {previewUrl ? (
+                <img
+                  src={previewUrl}
+                  alt={`Vista previa de ${comunicado?.titulo ?? "el comunicado"}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                  {previewCargando ? (
+                    <>
+                      <Spinner size={22} className="text-gold" />
+                      <p className="text-xs text-muted">
+                        Generando vista previa...
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={24} className="text-gold/50" />
+                      <p className="text-xs text-muted">
+                        {previewError ??
+                          "No se pudo cargar la vista previa del afiche."}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setPreviewRefresh((n) => n + 1)}
+                      >
+                        <RefreshCw size={12} /> Reintentar
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          {comunicado?.mensaje ? (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-cream/55">
+                Mensaje que se enviará
+              </p>
+              <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-line/70 bg-black/20 px-3 py-2.5 font-sans text-[0.7rem] leading-relaxed text-cream/80">
+                {comunicado.mensaje}
+              </pre>
+            </div>
+          ) : null}
+        </aside>
+
+        <form
+          id="enviar-comunicado-form"
+          onSubmit={submit}
+          className="min-w-0 space-y-5"
+        >
         {cargandoWa ? (
           <p className="flex items-center gap-2 text-sm text-muted">
             <Spinner size={14} /> Verificando conexión de WhatsApp...
@@ -534,7 +639,8 @@ export function EnviarComunicadoModal({
             {seleccionados.size === 1 ? "destinatario" : "destinatarios"}.
           </p>
         ) : null}
-      </form>
+        </form>
+      </div>
     </Modal>
   );
 }

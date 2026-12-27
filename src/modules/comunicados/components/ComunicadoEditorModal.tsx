@@ -10,10 +10,10 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Loader2,
-  Pencil,
   Plus,
   Save,
   Search,
+  Send,
   Sparkles,
   Trash2,
   Upload,
@@ -33,12 +33,7 @@ import {
 } from "../../../utils/clipboard";
 import { archivoADataUrl, pesoDataUrl, tamanoLegible } from "../../../utils/imagen";
 import { comunicadosService } from "../services/comunicadosService";
-import {
-  comunicadoIaService,
-  type NivelEmojisComunicado,
-  type PropuestaComunicadoIa,
-  type TonoComunicado,
-} from "../services/comunicadoIaService";
+import { comunicadoIaService } from "../services/comunicadoIaService";
 import { jovenesService } from "../../jovenes/services/jovenesService";
 import type { ParticipanteOpcion } from "../../jovenes/interfaces/joven.interface";
 import type {
@@ -54,6 +49,7 @@ interface ComunicadoEditorModalProps {
   comunicado: Comunicado | null;
   onClose: () => void;
   onSaved: (c: Comunicado) => void;
+  onSend?: (c: Comunicado) => void;
   variant?: "modal" | "page";
 }
 
@@ -80,10 +76,10 @@ export function ComunicadoEditorModal({
   comunicado,
   onClose,
   onSaved,
+  onSend,
   variant = "modal",
 }: ComunicadoEditorModalProps) {
   const toast = useToast();
-  const esPaginaNuevo = variant === "page" && !comunicado;
 
   const [titulo, setTitulo] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -95,14 +91,7 @@ export function ComunicadoEditorModal({
   const [scrim, setScrim] = useState(0.62);
   const [participantes, setParticipantes] = useState<EditorParticipante[]>([]);
   const [mostrarIconos, setMostrarIconos] = useState(true);
-  const [formularioAbierto, setFormularioAbierto] = useState(!esPaginaNuevo);
 
-  const [ideaIa, setIdeaIa] = useState("");
-  const [tonoIa, setTonoIa] = useState<TonoComunicado>("cercano");
-  const [emojisIa, setEmojisIa] = useState<NivelEmojisComunicado>("sutil");
-  const [generandoIa, setGenerandoIa] = useState(false);
-  const [propuestasIa, setPropuestasIa] = useState<PropuestaComunicadoIa[]>([]);
-  const [errorIa, setErrorIa] = useState<string | null>(null);
   const [mejorandoMotivo, setMejorandoMotivo] = useState(false);
   const [errorMotivoIa, setErrorMotivoIa] = useState<string | null>(null);
   const [mejorandoMensaje, setMejorandoMensaje] = useState(false);
@@ -121,6 +110,7 @@ export function ComunicadoEditorModal({
 
   const [preparandoBg, setPreparandoBg] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [preparandoEnvio, setPreparandoEnvio] = useState(false);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,7 +118,6 @@ export function ComunicadoEditorModal({
   const detalleSeq = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const opcionesRef = useRef<HTMLDivElement>(null);
-  const formularioRef = useRef<HTMLDivElement>(null);
 
   const cargarDesde = useCallback((c: Comunicado, conFondo: boolean) => {
     setTitulo(c.titulo ?? "");
@@ -163,14 +152,10 @@ export function ComunicadoEditorModal({
     setLibreNombre("");
     setLibreRol("");
     setGuardando(false);
+    setPreparandoEnvio(false);
     setBgCustom(null);
-    setFormularioAbierto(!esPaginaNuevo);
-    setIdeaIa("");
-    setPropuestasIa([]);
-    setErrorIa(null);
     setErrorMotivoIa(null);
     setErrorMensajeIa(null);
-    setGenerandoIa(false);
     setMejorandoMotivo(false);
     setMejorandoMensaje(false);
 
@@ -203,7 +188,7 @@ export function ComunicadoEditorModal({
       setMostrarIconos(true);
       setParticipantes([]);
     }
-  }, [open, comunicado, cargarDesde, esPaginaNuevo]);
+  }, [open, comunicado, cargarDesde]);
 
   // Búsqueda de jóvenes para participantes (con debounce).
   useEffect(() => {
@@ -267,14 +252,9 @@ export function ComunicadoEditorModal({
     return data;
   }, [titulo, motivo, fechaTexto, lugar, mensaje, bgMode, bgCustom, scrim, mostrarIconos, participantes]);
 
-  const mostrarFormulario = !esPaginaNuevo || formularioAbierto;
-
   // Vista previa en vivo con debounce.
   useEffect(() => {
-    if (!open || !mostrarFormulario) {
-      setPreviewCargando(false);
-      return;
-    }
+    if (!open) return;
     const seq = ++previewSeq.current;
     setPreviewCargando(true);
     const timer = window.setTimeout(async () => {
@@ -293,7 +273,7 @@ export function ComunicadoEditorModal({
       }
     }, 550);
     return () => window.clearTimeout(timer);
-  }, [open, payload, mostrarFormulario]);
+  }, [open, payload]);
 
   const agregarJoven = (op: ParticipanteOpcion) => {
     setParticipantes((prev) => {
@@ -420,53 +400,6 @@ export function ComunicadoEditorModal({
     return texto.replace(/\{\{participantes\}\}/g, bloque);
   };
 
-  const redactarConIa = async () => {
-    const idea = ideaIa.trim();
-    setErrorIa(null);
-    if (!idea) {
-      setErrorIa("Escribe primero tu idea.");
-      return;
-    }
-    setGenerandoIa(true);
-    try {
-      const propuestas = await comunicadoIaService.redactar({
-        idea,
-        tono: tonoIa,
-        emojis: emojisIa,
-      });
-      setPropuestasIa(propuestas);
-      if (!propuestas.length) {
-        setErrorIa("La IA no devolvió propuestas utilizables. Inténtalo de nuevo.");
-      }
-    } catch (err) {
-      setErrorIa(
-        getApiErrorMessage(err, "No se pudieron generar las propuestas."),
-      );
-    } finally {
-      setGenerandoIa(false);
-    }
-  };
-
-  const aplicarPropuesta = (propuesta: PropuestaComunicadoIa) => {
-    setTitulo(propuesta.titulo);
-    setMotivo(propuesta.motivo);
-    setFechaTexto(propuesta.fecha);
-    setLugar(propuesta.lugar);
-    setMensaje(reemplazarParticipantes(propuesta.mensaje));
-    if (esPaginaNuevo) {
-      setFormularioAbierto(true);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          formularioRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        });
-      });
-    }
-    toast.success("Propuesta aplicada al formulario.");
-  };
-
   const mejorarMotivoIa = async () => {
     setErrorMotivoIa(null);
     if (!motivo.trim()) {
@@ -480,7 +413,7 @@ export function ComunicadoEditorModal({
         titulo: titulo.trim() || undefined,
         fecha_texto: fechaTexto.trim() || undefined,
         lugar: lugar.trim() || undefined,
-        tono: tonoIa,
+        tono: "cercano",
       });
       if (res?.motivo) setMotivo(res.motivo);
     } catch (err) {
@@ -503,8 +436,8 @@ export function ComunicadoEditorModal({
       const res = await comunicadoIaService.mejorarMensaje({
         mensaje: mensaje.trim(),
         titulo: titulo.trim() || undefined,
-        tono: tonoIa,
-        emojis: emojisIa,
+        tono: "cercano",
+        emojis: "sutil",
       });
       if (res?.mensaje) setMensaje(reemplazarParticipantes(res.mensaje));
     } catch (err) {
@@ -516,12 +449,11 @@ export function ComunicadoEditorModal({
     }
   };
 
-  const guardar = async (event: FormEvent) => {
-    event.preventDefault();
+  const validarYGuardar = async (): Promise<Comunicado | null> => {
     setError(null);
     if (!titulo.trim()) {
       setError("El título del comunicado es obligatorio.");
-      return;
+      return null;
     }
     setGuardando(true);
     try {
@@ -531,21 +463,39 @@ export function ComunicadoEditorModal({
       toast.success(
         comunicado
           ? "Comunicado actualizado correctamente."
-          : "Comunicado guardado correctamente. Ya puedes editarlo o enviarlo por WhatsApp.",
+          : "Comunicado guardado correctamente. Ya puedes enviarlo por WhatsApp.",
       );
       onSaved(guardado);
-      onClose();
+      if (variant === "modal") onClose();
+      return guardado;
     } catch (err) {
       setError(
         getApiErrorMessage(err, "No se pudo guardar el comunicado."),
       );
+      return null;
     } finally {
       setGuardando(false);
     }
   };
 
+  const guardar = async (event: FormEvent) => {
+    event.preventDefault();
+    await validarYGuardar();
+  };
+
+  const guardarYEnviar = async () => {
+    if (!onSend || guardando || preparandoEnvio) return;
+    setPreparandoEnvio(true);
+    try {
+      const guardado = await validarYGuardar();
+      if (guardado) onSend(guardado);
+    } finally {
+      setPreparandoEnvio(false);
+    }
+  };
+
   const cerrar = () => {
-    if (guardando) return;
+    if (guardando || preparandoEnvio) return;
     onClose();
   };
 
@@ -561,7 +511,7 @@ export function ComunicadoEditorModal({
         type="button"
         className="btn btn-ghost"
         onClick={cerrar}
-        disabled={guardando}
+        disabled={guardando || preparandoEnvio}
       >
         Cancelar
       </button>
@@ -569,15 +519,30 @@ export function ComunicadoEditorModal({
         type="submit"
         form="comunicado-form"
         className="btn btn-gold"
-        disabled={guardando || preparandoBg}
+        disabled={guardando || preparandoEnvio || preparandoBg}
       >
-        {guardando ? (
+        {guardando && !preparandoEnvio ? (
           <Loader2 size={16} className="animate-spin-slow" />
         ) : (
           <Save size={16} />
         )}
         {comunicado ? "Guardar cambios" : "Guardar comunicado"}
       </button>
+      {variant === "page" && comunicado && onSend ? (
+        <button
+          type="button"
+          className="btn btn-wa"
+          onClick={() => void guardarYEnviar()}
+          disabled={guardando || preparandoEnvio || preparandoBg}
+        >
+          {preparandoEnvio ? (
+            <Loader2 size={16} className="animate-spin-slow" />
+          ) : (
+            <Send size={16} />
+          )}
+          {preparandoEnvio ? "Preparando envío..." : "Enviar por WhatsApp"}
+        </button>
+      ) : null}
     </>
   );
 
@@ -586,174 +551,6 @@ export function ComunicadoEditorModal({
         <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Columna de edición */}
           <div className="space-y-5">
-            <section className="rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
-              <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
-                <Sparkles size={15} /> Asistente de redacción IA
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                Describe tu idea y la IA propondrá 2 versiones del comunicado.
-                Nada se reemplaza hasta que pulses «Aplicar propuesta».
-              </p>
-              <label className="field-label mt-3" htmlFor="com-ia-idea">
-                Tu idea
-              </label>
-              <textarea
-                id="com-ia-idea"
-                className="field-textarea"
-                rows={3}
-                value={ideaIa}
-                onChange={(e) => setIdeaIa(e.target.value)}
-                maxLength={1000}
-                placeholder="Ej. Ensayo general del teatro el sábado 26 a las 17:00 en el Teatro San Pablo; que vengan con su vestuario."
-                disabled={generandoIa}
-              />
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="field-label" htmlFor="com-ia-tono">
-                    Tono
-                  </label>
-                  <select
-                    id="com-ia-tono"
-                    className="field-input"
-                    value={tonoIa}
-                    onChange={(e) => setTonoIa(e.target.value as TonoComunicado)}
-                    disabled={generandoIa}
-                  >
-                    <option value="cercano">Cercano</option>
-                    <option value="formal">Formal</option>
-                    <option value="entusiasta">Entusiasta</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="com-ia-emojis">
-                    Emojis en el mensaje
-                  </label>
-                  <select
-                    id="com-ia-emojis"
-                    className="field-input"
-                    value={emojisIa}
-                    onChange={(e) =>
-                      setEmojisIa(e.target.value as NivelEmojisComunicado)
-                    }
-                    disabled={generandoIa}
-                  >
-                    <option value="sin">Sin emojis</option>
-                    <option value="sutil">Sutiles</option>
-                    <option value="gracia">Con gracia</option>
-                  </select>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-gold mt-3 w-full sm:w-auto"
-                onClick={() => void redactarConIa()}
-                disabled={generandoIa || !ideaIa.trim()}
-              >
-                {generandoIa ? (
-                  <Loader2 size={15} className="animate-spin-slow" />
-                ) : (
-                  <Sparkles size={15} />
-                )}
-                {generandoIa ? "Redactando..." : "Redactar propuestas"}
-              </button>
-              {errorIa ? (
-                <p
-                  role="alert"
-                  className="mt-2.5 rounded-lg border border-red-400/35 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200"
-                >
-                  {errorIa}
-                </p>
-              ) : null}
-              {propuestasIa.length > 0 ? (
-                <ul className="mt-3 space-y-2.5">
-                  {propuestasIa.map((propuesta, index) => (
-                    <li
-                      key={`${index}-${propuesta.titulo}`}
-                      className="rounded-xl border border-line bg-black/20 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 text-sm font-semibold text-cream">
-                          Propuesta {index + 1}
-                        </p>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm shrink-0"
-                          onClick={() => aplicarPropuesta(propuesta)}
-                        >
-                          <Check size={13} /> Aplicar propuesta
-                        </button>
-                      </div>
-                      <dl className="mt-2 space-y-1 text-xs leading-relaxed text-cream/80">
-                        <div>
-                          <dt className="inline text-gold-light">Título: </dt>
-                          <dd className="inline">{propuesta.titulo}</dd>
-                        </div>
-                        {propuesta.motivo ? (
-                          <div>
-                            <dt className="inline text-gold-light">Motivo: </dt>
-                            <dd className="inline">{propuesta.motivo}</dd>
-                          </div>
-                        ) : null}
-                        {propuesta.fecha ? (
-                          <div>
-                            <dt className="inline text-gold-light">Fecha: </dt>
-                            <dd className="inline">{propuesta.fecha}</dd>
-                          </div>
-                        ) : null}
-                        {propuesta.lugar ? (
-                          <div>
-                            <dt className="inline text-gold-light">Lugar: </dt>
-                            <dd className="inline">{propuesta.lugar}</dd>
-                          </div>
-                        ) : null}
-                      </dl>
-                      <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-black/15 px-2.5 py-2 font-sans text-[0.68rem] leading-relaxed text-cream/75">
-                        {reemplazarParticipantes(propuesta.mensaje)}
-                      </pre>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-
-            {esPaginaNuevo ? (
-              <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-line-strong bg-black/15 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-sm font-medium text-cream">
-                    <Pencil size={14} className="text-gold" />
-                    ¿Prefieres llenarlo manualmente?
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Despliega el formulario y escribe tú mismo el título, los
-                    datos y el mensaje. También se abrirá solo al aplicar una
-                    propuesta de la IA.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm shrink-0"
-                  onClick={() => setFormularioAbierto((v) => !v)}
-                  aria-expanded={formularioAbierto}
-                  aria-controls="com-formulario-manual"
-                >
-                  {formularioAbierto ? (
-                    <ChevronUp size={14} />
-                  ) : (
-                    <ChevronDown size={14} />
-                  )}
-                  {formularioAbierto
-                    ? "Ocultar formulario manual"
-                    : "Llenar manualmente"}
-                </button>
-              </div>
-            ) : null}
-
-            {mostrarFormulario ? (
-              <div
-                id="com-formulario-manual"
-                ref={formularioRef}
-                className="space-y-5"
-              >
             <div>
               <label className="field-label" htmlFor="com-titulo">
                 Título *
@@ -1273,12 +1070,9 @@ export function ComunicadoEditorModal({
                 {error}
               </p>
             ) : null}
-              </div>
-            ) : null}
           </div>
 
           {/* Columna de vista previa */}
-          {mostrarFormulario ? (
           <div className="lg:sticky lg:top-0 lg:self-start">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
@@ -1381,58 +1175,6 @@ export function ComunicadoEditorModal({
               </div>
             ) : null}
           </div>
-          ) : (
-            <aside className="panel p-5 lg:sticky lg:top-0 lg:self-start">
-              <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
-                <Sparkles size={15} /> Cómo crear tu comunicado
-              </h3>
-              <ol className="mt-4 space-y-4 text-sm leading-relaxed text-cream/80">
-                <li className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
-                    1
-                  </span>
-                  <span>
-                    Describe tu idea en el asistente y elige el tono y el nivel
-                    de emojis.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
-                    2
-                  </span>
-                  <span>
-                    Pulsa <strong>Redactar propuestas</strong> y revisa las 2
-                    opciones generadas.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
-                    3
-                  </span>
-                  <span>
-                    Pulsa <strong>Aplicar propuesta</strong>: el formulario se
-                    abrirá automáticamente con todos los campos completos para
-                    que los ajustes.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
-                    4
-                  </span>
-                  <span>
-                    Si prefieres no usar la IA, pulsa{" "}
-                    <strong>Llenar manualmente</strong> y escribe el contenido
-                    desde cero.
-                  </span>
-                </li>
-              </ol>
-              <p className="mt-4 rounded-xl border border-line/70 bg-black/15 px-3.5 py-3 text-xs leading-relaxed text-muted">
-                Nada se guarda ni se envía hasta que pulses{" "}
-                <strong className="text-cream/80">Guardar comunicado</strong>.
-                Después podrás editarlo o enviarlo por WhatsApp desde la lista.
-              </p>
-            </aside>
-          )}
         </div>
       </form>
   );
@@ -1450,15 +1192,17 @@ export function ComunicadoEditorModal({
         </button>
         <PageHeader
           eyebrow="Comunicación"
-          title="Nuevo comunicado"
-          subtitle="Crea el comunicado con ayuda de la IA o llena el formulario manualmente; revisa la vista previa antes de guardarlo."
+          title={comunicado ? "Editar comunicado" : "Nuevo comunicado"}
+          subtitle={
+            comunicado
+              ? "Ajusta lo que necesites y revisa la vista previa. Al guardar o enviar se aplican tus cambios."
+              : "Completa los datos, agrega participantes y revisa la vista previa antes de guardarlo."
+          }
         />
         {formulario}
-        {mostrarFormulario ? (
-          <div className="sticky bottom-4 z-30 mt-6 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-line-strong bg-panel-deep/95 p-3 shadow-2xl backdrop-blur">
-            {acciones}
-          </div>
-        ) : null}
+        <div className="sticky bottom-4 z-30 mt-6 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-line-strong bg-panel-deep/95 p-3 shadow-2xl backdrop-blur">
+          {acciones}
+        </div>
       </div>
     );
   }
