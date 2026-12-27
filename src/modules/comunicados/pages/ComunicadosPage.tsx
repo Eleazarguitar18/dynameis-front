@@ -342,7 +342,7 @@ export default function ComunicadosPage() {
                 description={
                   search
                     ? "Prueba con otro título, motivo o lugar."
-                    : "Crea el primer comunicado: escribe el contenido, agrega participantes y revisa el afiche antes de guardarlo."
+                    : "Crea el primer comunicado: escribe tu idea o redáctalo manualmente, revisa el afiche y elige a qué jóvenes enviarlo. Los participantes en el afiche son opcionales."
                 }
                 action={
                   search ? (

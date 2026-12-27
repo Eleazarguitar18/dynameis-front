@@ -202,11 +202,11 @@ export function ComunicadoImagenModal({
               ) : null}
             </div>
 
-            <div>
-              <p className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cream/55">
-                <Users size={14} className="text-gold/70" /> Participantes
-              </p>
-              {comunicado.participantes.length > 0 ? (
+            {comunicado.participantes.length > 0 ? (
+              <div>
+                <p className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cream/55">
+                  <Users size={14} className="text-gold/70" /> Participantes
+                </p>
                 <ul className="flex flex-wrap gap-1.5">
                   {comunicado.participantes.map((p) => (
                     <li
@@ -221,10 +221,13 @@ export function ComunicadoImagenModal({
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="text-sm text-muted">Sin participantes.</p>
-              )}
-            </div>
+              </div>
+            ) : (
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-black/15 px-3 py-1 text-xs text-cream/60">
+                <Users size={12} className="text-gold/60" /> Comunicado general
+                (sin participantes en el afiche)
+              </p>
+            )}
 
             <div>
               <p className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cream/55">
