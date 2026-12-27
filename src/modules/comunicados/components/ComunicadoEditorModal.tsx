@@ -30,6 +30,12 @@ import {
 } from "../../../utils/clipboard";
 import { archivoADataUrl, pesoDataUrl, tamanoLegible } from "../../../utils/imagen";
 import { comunicadosService } from "../services/comunicadosService";
+import {
+  comunicadoIaService,
+  type NivelEmojisComunicado,
+  type PropuestaComunicadoIa,
+  type TonoComunicado,
+} from "../services/comunicadoIaService";
 import { jovenesService } from "../../jovenes/services/jovenesService";
 import type { ParticipanteOpcion } from "../../jovenes/interfaces/joven.interface";
 import type {
@@ -82,6 +88,18 @@ export function ComunicadoEditorModal({
   const [bgCustom, setBgCustom] = useState<string | null>(null);
   const [scrim, setScrim] = useState(0.62);
   const [participantes, setParticipantes] = useState<EditorParticipante[]>([]);
+  const [mostrarIconos, setMostrarIconos] = useState(true);
+
+  const [ideaIa, setIdeaIa] = useState("");
+  const [tonoIa, setTonoIa] = useState<TonoComunicado>("cercano");
+  const [emojisIa, setEmojisIa] = useState<NivelEmojisComunicado>("sutil");
+  const [generandoIa, setGenerandoIa] = useState(false);
+  const [propuestasIa, setPropuestasIa] = useState<PropuestaComunicadoIa[]>([]);
+  const [errorIa, setErrorIa] = useState<string | null>(null);
+  const [mejorandoMotivo, setMejorandoMotivo] = useState(false);
+  const [errorMotivoIa, setErrorMotivoIa] = useState<string | null>(null);
+  const [mejorandoMensaje, setMejorandoMensaje] = useState(false);
+  const [errorMensajeIa, setErrorMensajeIa] = useState<string | null>(null);
 
   const [preview, setPreview] = useState<PreviewComunicado | null>(null);
   const [previewCargando, setPreviewCargando] = useState(false);
@@ -113,6 +131,7 @@ export function ComunicadoEditorModal({
     setBgMode(c.bg_mode ?? "poster");
     if (conFondo) setBgCustom(c.bg_custom ?? null);
     setScrim(typeof c.scrim === "number" ? c.scrim : 0.62);
+    setMostrarIconos(c.mostrar_iconos !== false);
     setParticipantes(
       (c.participantes ?? []).map((p) => ({
         key: keyAleatoria(),
@@ -137,6 +156,14 @@ export function ComunicadoEditorModal({
     setLibreRol("");
     setGuardando(false);
     setBgCustom(null);
+    setIdeaIa("");
+    setPropuestasIa([]);
+    setErrorIa(null);
+    setErrorMotivoIa(null);
+    setErrorMensajeIa(null);
+    setGenerandoIa(false);
+    setMejorandoMotivo(false);
+    setMejorandoMensaje(false);
 
     if (comunicado) {
       cargarDesde(comunicado, false);
@@ -164,6 +191,7 @@ export function ComunicadoEditorModal({
       setMensaje("");
       setBgMode("poster");
       setScrim(0.62);
+      setMostrarIconos(true);
       setParticipantes([]);
     }
   }, [open, comunicado, cargarDesde]);
@@ -223,11 +251,12 @@ export function ComunicadoEditorModal({
       mensaje: mensaje.trim() || undefined,
       bg_mode: bgMode,
       scrim,
+      mostrar_iconos: mostrarIconos,
       participantes: participantesPayload,
     };
     if (bgMode === "custom" && bgCustom) data.bg_custom = bgCustom;
     return data;
-  }, [titulo, motivo, fechaTexto, lugar, mensaje, bgMode, bgCustom, scrim, participantes]);
+  }, [titulo, motivo, fechaTexto, lugar, mensaje, bgMode, bgCustom, scrim, mostrarIconos, participantes]);
 
   // Vista previa en vivo con debounce.
   useEffect(() => {
@@ -357,6 +386,111 @@ export function ComunicadoEditorModal({
     descargarArchivo(preview.data_url, preview.filename);
   };
 
+  const reemplazarParticipantes = (texto: string): string => {
+    if (!texto.includes("{{participantes}}")) return texto;
+    const seleccionados = participantes.filter(
+      (p) => p.seleccionado && p.nombre.trim(),
+    );
+    if (!seleccionados.length) {
+      return texto
+        .replace(/[ \t]*\{\{participantes\}\}[ \t]*\n?/g, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+    const lineas = seleccionados.map((p) => {
+      const nombre = p.nombre.trim();
+      const rol = p.rol.trim();
+      return rol ? `• ${nombre} — ${rol}` : `• ${nombre}`;
+    });
+    const bloque = `👥 Participantes (${seleccionados.length}):\n${lineas.join("\n")}`;
+    return texto.replace(/\{\{participantes\}\}/g, bloque);
+  };
+
+  const redactarConIa = async () => {
+    const idea = ideaIa.trim();
+    setErrorIa(null);
+    if (!idea) {
+      setErrorIa("Escribe primero tu idea.");
+      return;
+    }
+    setGenerandoIa(true);
+    try {
+      const propuestas = await comunicadoIaService.redactar({
+        idea,
+        tono: tonoIa,
+        emojis: emojisIa,
+      });
+      setPropuestasIa(propuestas);
+      if (!propuestas.length) {
+        setErrorIa("La IA no devolvió propuestas utilizables. Inténtalo de nuevo.");
+      }
+    } catch (err) {
+      setErrorIa(
+        getApiErrorMessage(err, "No se pudieron generar las propuestas."),
+      );
+    } finally {
+      setGenerandoIa(false);
+    }
+  };
+
+  const aplicarPropuesta = (propuesta: PropuestaComunicadoIa) => {
+    setTitulo(propuesta.titulo);
+    setMotivo(propuesta.motivo);
+    setFechaTexto(propuesta.fecha);
+    setLugar(propuesta.lugar);
+    setMensaje(reemplazarParticipantes(propuesta.mensaje));
+    toast.success("Propuesta aplicada al formulario.");
+  };
+
+  const mejorarMotivoIa = async () => {
+    setErrorMotivoIa(null);
+    if (!motivo.trim()) {
+      setErrorMotivoIa("Escribe primero un motivo para mejorar.");
+      return;
+    }
+    setMejorandoMotivo(true);
+    try {
+      const res = await comunicadoIaService.mejorarMotivo({
+        motivo: motivo.trim(),
+        titulo: titulo.trim() || undefined,
+        fecha_texto: fechaTexto.trim() || undefined,
+        lugar: lugar.trim() || undefined,
+        tono: tonoIa,
+      });
+      if (res?.motivo) setMotivo(res.motivo);
+    } catch (err) {
+      setErrorMotivoIa(
+        getApiErrorMessage(err, "No se pudo mejorar el motivo."),
+      );
+    } finally {
+      setMejorandoMotivo(false);
+    }
+  };
+
+  const mejorarMensajeIa = async () => {
+    setErrorMensajeIa(null);
+    if (!mensaje.trim()) {
+      setErrorMensajeIa("Escribe primero un mensaje para mejorar.");
+      return;
+    }
+    setMejorandoMensaje(true);
+    try {
+      const res = await comunicadoIaService.mejorarMensaje({
+        mensaje: mensaje.trim(),
+        titulo: titulo.trim() || undefined,
+        tono: tonoIa,
+        emojis: emojisIa,
+      });
+      if (res?.mensaje) setMensaje(reemplazarParticipantes(res.mensaje));
+    } catch (err) {
+      setErrorMensajeIa(
+        getApiErrorMessage(err, "No se pudo mejorar el mensaje."),
+      );
+    } finally {
+      setMejorandoMensaje(false);
+    }
+  };
+
   const guardar = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -433,6 +567,136 @@ export function ComunicadoEditorModal({
         <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Columna de edición */}
           <div className="space-y-5">
+            <section className="rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
+              <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
+                <Sparkles size={15} /> Asistente de redacción IA
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                Describe tu idea y la IA propondrá 2 versiones del comunicado.
+                Nada se reemplaza hasta que pulses «Aplicar propuesta».
+              </p>
+              <label className="field-label mt-3" htmlFor="com-ia-idea">
+                Tu idea
+              </label>
+              <textarea
+                id="com-ia-idea"
+                className="field-textarea"
+                rows={3}
+                value={ideaIa}
+                onChange={(e) => setIdeaIa(e.target.value)}
+                maxLength={1000}
+                placeholder="Ej. Ensayo general del teatro el sábado 26 a las 17:00 en el Teatro San Pablo; que vengan con su vestuario."
+                disabled={generandoIa}
+              />
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="field-label" htmlFor="com-ia-tono">
+                    Tono
+                  </label>
+                  <select
+                    id="com-ia-tono"
+                    className="field-input"
+                    value={tonoIa}
+                    onChange={(e) => setTonoIa(e.target.value as TonoComunicado)}
+                    disabled={generandoIa}
+                  >
+                    <option value="cercano">Cercano</option>
+                    <option value="formal">Formal</option>
+                    <option value="entusiasta">Entusiasta</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="com-ia-emojis">
+                    Emojis en el mensaje
+                  </label>
+                  <select
+                    id="com-ia-emojis"
+                    className="field-input"
+                    value={emojisIa}
+                    onChange={(e) =>
+                      setEmojisIa(e.target.value as NivelEmojisComunicado)
+                    }
+                    disabled={generandoIa}
+                  >
+                    <option value="sin">Sin emojis</option>
+                    <option value="sutil">Sutiles</option>
+                    <option value="gracia">Con gracia</option>
+                  </select>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-gold mt-3 w-full sm:w-auto"
+                onClick={() => void redactarConIa()}
+                disabled={generandoIa || !ideaIa.trim()}
+              >
+                {generandoIa ? (
+                  <Loader2 size={15} className="animate-spin-slow" />
+                ) : (
+                  <Sparkles size={15} />
+                )}
+                {generandoIa ? "Redactando..." : "Redactar propuestas"}
+              </button>
+              {errorIa ? (
+                <p
+                  role="alert"
+                  className="mt-2.5 rounded-lg border border-red-400/35 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200"
+                >
+                  {errorIa}
+                </p>
+              ) : null}
+              {propuestasIa.length > 0 ? (
+                <ul className="mt-3 space-y-2.5">
+                  {propuestasIa.map((propuesta, index) => (
+                    <li
+                      key={`${index}-${propuesta.titulo}`}
+                      className="rounded-xl border border-line bg-black/20 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 text-sm font-semibold text-cream">
+                          Propuesta {index + 1}
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm shrink-0"
+                          onClick={() => aplicarPropuesta(propuesta)}
+                        >
+                          <Check size={13} /> Aplicar propuesta
+                        </button>
+                      </div>
+                      <dl className="mt-2 space-y-1 text-xs leading-relaxed text-cream/80">
+                        <div>
+                          <dt className="inline text-gold-light">Título: </dt>
+                          <dd className="inline">{propuesta.titulo}</dd>
+                        </div>
+                        {propuesta.motivo ? (
+                          <div>
+                            <dt className="inline text-gold-light">Motivo: </dt>
+                            <dd className="inline">{propuesta.motivo}</dd>
+                          </div>
+                        ) : null}
+                        {propuesta.fecha ? (
+                          <div>
+                            <dt className="inline text-gold-light">Fecha: </dt>
+                            <dd className="inline">{propuesta.fecha}</dd>
+                          </div>
+                        ) : null}
+                        {propuesta.lugar ? (
+                          <div>
+                            <dt className="inline text-gold-light">Lugar: </dt>
+                            <dd className="inline">{propuesta.lugar}</dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                      <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-black/15 px-2.5 py-2 font-sans text-[0.68rem] leading-relaxed text-cream/75">
+                        {reemplazarParticipantes(propuesta.mensaje)}
+                      </pre>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+
             <div>
               <label className="field-label" htmlFor="com-titulo">
                 Título *
@@ -449,18 +713,41 @@ export function ComunicadoEditorModal({
             </div>
 
             <div>
-              <label className="field-label" htmlFor="com-motivo">
-                Motivo o descripción
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="field-label mb-0" htmlFor="com-motivo">
+                  Motivo o descripción
+                </label>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-gold-light transition hover:text-gold disabled:opacity-40"
+                  onClick={() => void mejorarMotivoIa()}
+                  disabled={mejorandoMotivo || !motivo.trim()}
+                >
+                  {mejorandoMotivo ? (
+                    <Loader2 size={13} className="animate-spin-slow" />
+                  ) : (
+                    <Sparkles size={13} />
+                  )}
+                  {mejorandoMotivo ? "Mejorando..." : "Mejorar con IA"}
+                </button>
+              </div>
               <textarea
                 id="com-motivo"
-                className="field-textarea"
+                className="field-textarea mt-1.5"
                 rows={2}
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
                 maxLength={400}
                 placeholder="Obra de teatro: El nacimiento del Rey"
               />
+              {errorMotivoIa ? (
+                <p
+                  role="alert"
+                  className="mt-1.5 rounded-lg border border-red-400/35 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200"
+                >
+                  {errorMotivoIa}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -493,18 +780,41 @@ export function ComunicadoEditorModal({
             </div>
 
             <div>
-              <label className="field-label" htmlFor="com-mensaje">
-                Mensaje para WhatsApp
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="field-label mb-0" htmlFor="com-mensaje">
+                  Mensaje para WhatsApp
+                </label>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-gold-light transition hover:text-gold disabled:opacity-40"
+                  onClick={() => void mejorarMensajeIa()}
+                  disabled={mejorandoMensaje || !mensaje.trim()}
+                >
+                  {mejorandoMensaje ? (
+                    <Loader2 size={13} className="animate-spin-slow" />
+                  ) : (
+                    <Sparkles size={13} />
+                  )}
+                  {mejorandoMensaje ? "Mejorando..." : "Mejorar con IA"}
+                </button>
+              </div>
               <textarea
                 id="com-mensaje"
-                className="field-textarea"
+                className="field-textarea mt-1.5"
                 rows={4}
                 value={mensaje}
                 onChange={(e) => setMensaje(e.target.value)}
                 maxLength={4000}
                 placeholder="Déjalo vacío para generar automáticamente el mensaje con los datos del comunicado."
               />
+              {errorMensajeIa ? (
+                <p
+                  role="alert"
+                  className="mt-1.5 rounded-lg border border-red-400/35 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200"
+                >
+                  {errorMensajeIa}
+                </p>
+              ) : null}
               <p className="mt-1.5 text-xs text-muted">
                 Si lo dejas vacío, se genera automáticamente con el título,
                 motivo, fecha, lugar y participantes seleccionados.
@@ -878,6 +1188,24 @@ export function ComunicadoEditorModal({
                   texto sobre el fondo.
                 </p>
               </div>
+
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-black/15 p-3">
+                <input
+                  type="checkbox"
+                  checked={mostrarIconos}
+                  onChange={(e) => setMostrarIconos(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-gold"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-cream">
+                    Iconos dorados en el afiche
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                    Muestra iconos de calendario, lugar y participantes junto a
+                    los datos del póster. Se guarda con el comunicado.
+                  </span>
+                </span>
+              </label>
             </section>
 
             {error ? (
