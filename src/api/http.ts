@@ -5,7 +5,13 @@ const rawBase = (
   import.meta.env.VITE_API_BASE_URL as string | undefined
 )?.trim();
 
-export const API_BASE_URL = (rawBase || "http://localhost:3000/api").replace(
+function defaultApiBase(): string {
+  if (typeof window === "undefined") return "http://localhost:3000/api";
+  const { protocol, hostname } = window.location;
+  return `${protocol}//${hostname}:3000/api`;
+}
+
+export const API_BASE_URL = (rawBase || defaultApiBase()).replace(
   /\/+$/,
   "",
 );
