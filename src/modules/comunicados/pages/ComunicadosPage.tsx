@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   ChevronLeft,
   ChevronRight,
@@ -75,6 +75,7 @@ export default function ComunicadosPage() {
   const { canWrite } = useAuth();
   const { lastDataChange, lastProgress } = useSocket();
   const toast = useToast();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [tab, setTab] = useState<Tab>("comunicados");
@@ -109,13 +110,9 @@ export default function ComunicadosPage() {
 
   useEffect(() => {
     if (searchParams.get("nuevo") === "1" && canWrite) {
-      setEditando(null);
-      setEditorOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete("nuevo");
-      setSearchParams(next, { replace: true });
+      navigate("/comunicados/nuevo", { replace: true });
     }
-  }, [searchParams, setSearchParams, canWrite]);
+  }, [searchParams, setSearchParams, canWrite, navigate]);
 
   const cargarComunicados = useCallback(
     async (silencioso = false) => {
@@ -189,8 +186,7 @@ export default function ComunicadosPage() {
   }, [lastProgress, cargarEnvios]);
 
   const abrirNuevo = () => {
-    setEditando(null);
-    setEditorOpen(true);
+    navigate("/comunicados/nuevo");
   };
 
   const confirmarEliminar = async () => {

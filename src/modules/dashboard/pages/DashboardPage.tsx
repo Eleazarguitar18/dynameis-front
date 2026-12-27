@@ -103,7 +103,7 @@ export default function DashboardPage() {
                 <Link to="/jovenes?nuevo=1" className="btn btn-ghost">
                   <UserPlus size={15} /> Registrar joven
                 </Link>
-                <Link to="/comunicados?nuevo=1" className="btn btn-gold">
+                <Link to="/comunicados/nuevo" className="btn btn-gold">
                   <Plus size={15} /> Nuevo comunicado
                 </Link>
               </>
@@ -274,7 +274,7 @@ export default function DashboardPage() {
               description="Crea el primer comunicado para mantener informada a la comunidad."
               action={
                 canWrite ? (
-                  <Link to="/comunicados?nuevo=1" className="btn btn-gold btn-sm">
+                  <Link to="/comunicados/nuevo" className="btn btn-gold btn-sm">
                     <Plus size={14} /> Crear comunicado
                   </Link>
                 ) : undefined

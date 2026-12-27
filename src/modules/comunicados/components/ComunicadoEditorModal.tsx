@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -9,6 +10,7 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Loader2,
+  Pencil,
   Plus,
   Save,
   Search,
@@ -20,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "../../../components/ui/Modal";
+import { PageHeader } from "../../../components/common/PageHeader";
 import { Spinner } from "../../../components/ui/Spinner";
 import { useToast } from "../../../components/ui/Toast";
 import { getApiErrorMessage } from "../../../api/http";
@@ -51,6 +54,7 @@ interface ComunicadoEditorModalProps {
   comunicado: Comunicado | null;
   onClose: () => void;
   onSaved: (c: Comunicado) => void;
+  variant?: "modal" | "page";
 }
 
 interface EditorParticipante {
@@ -76,8 +80,10 @@ export function ComunicadoEditorModal({
   comunicado,
   onClose,
   onSaved,
+  variant = "modal",
 }: ComunicadoEditorModalProps) {
   const toast = useToast();
+  const esPaginaNuevo = variant === "page" && !comunicado;
 
   const [titulo, setTitulo] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -89,6 +95,7 @@ export function ComunicadoEditorModal({
   const [scrim, setScrim] = useState(0.62);
   const [participantes, setParticipantes] = useState<EditorParticipante[]>([]);
   const [mostrarIconos, setMostrarIconos] = useState(true);
+  const [formularioAbierto, setFormularioAbierto] = useState(!esPaginaNuevo);
 
   const [ideaIa, setIdeaIa] = useState("");
   const [tonoIa, setTonoIa] = useState<TonoComunicado>("cercano");
@@ -121,6 +128,7 @@ export function ComunicadoEditorModal({
   const detalleSeq = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const opcionesRef = useRef<HTMLDivElement>(null);
+  const formularioRef = useRef<HTMLDivElement>(null);
 
   const cargarDesde = useCallback((c: Comunicado, conFondo: boolean) => {
     setTitulo(c.titulo ?? "");
@@ -156,6 +164,7 @@ export function ComunicadoEditorModal({
     setLibreRol("");
     setGuardando(false);
     setBgCustom(null);
+    setFormularioAbierto(!esPaginaNuevo);
     setIdeaIa("");
     setPropuestasIa([]);
     setErrorIa(null);
@@ -194,7 +203,7 @@ export function ComunicadoEditorModal({
       setMostrarIconos(true);
       setParticipantes([]);
     }
-  }, [open, comunicado, cargarDesde]);
+  }, [open, comunicado, cargarDesde, esPaginaNuevo]);
 
   // Búsqueda de jóvenes para participantes (con debounce).
   useEffect(() => {
@@ -258,9 +267,14 @@ export function ComunicadoEditorModal({
     return data;
   }, [titulo, motivo, fechaTexto, lugar, mensaje, bgMode, bgCustom, scrim, mostrarIconos, participantes]);
 
+  const mostrarFormulario = !esPaginaNuevo || formularioAbierto;
+
   // Vista previa en vivo con debounce.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !mostrarFormulario) {
+      setPreviewCargando(false);
+      return;
+    }
     const seq = ++previewSeq.current;
     setPreviewCargando(true);
     const timer = window.setTimeout(async () => {
@@ -279,7 +293,7 @@ export function ComunicadoEditorModal({
       }
     }, 550);
     return () => window.clearTimeout(timer);
-  }, [open, payload]);
+  }, [open, payload, mostrarFormulario]);
 
   const agregarJoven = (op: ParticipanteOpcion) => {
     setParticipantes((prev) => {
@@ -439,6 +453,17 @@ export function ComunicadoEditorModal({
     setFechaTexto(propuesta.fecha);
     setLugar(propuesta.lugar);
     setMensaje(reemplazarParticipantes(propuesta.mensaje));
+    if (esPaginaNuevo) {
+      setFormularioAbierto(true);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          formularioRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        });
+      });
+    }
     toast.success("Propuesta aplicada al formulario.");
   };
 
@@ -506,7 +531,7 @@ export function ComunicadoEditorModal({
       toast.success(
         comunicado
           ? "Comunicado actualizado correctamente."
-          : "Comunicado guardado correctamente.",
+          : "Comunicado guardado correctamente. Ya puedes editarlo o enviarlo por WhatsApp.",
       );
       onSaved(guardado);
       onClose();
@@ -530,39 +555,33 @@ export function ComunicadoEditorModal({
   );
   const opcionesFiltradas = opciones.filter((o) => !yaAgregados.has(o.id));
 
-  return (
-    <Modal
-      open={open}
-      onClose={cerrar}
-      title={comunicado ? "Editar comunicado" : "Nuevo comunicado"}
-      description="Completa los datos, agrega participantes y revisa la vista previa antes de guardar."
-      size="xl"
-      footer={
-        <>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={cerrar}
-            disabled={guardando}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form="comunicado-form"
-            className="btn btn-gold"
-            disabled={guardando || preparandoBg}
-          >
-            {guardando ? (
-              <Loader2 size={16} className="animate-spin-slow" />
-            ) : (
-              <Save size={16} />
-            )}
-            {comunicado ? "Guardar cambios" : "Guardar comunicado"}
-          </button>
-        </>
-      }
-    >
+  const acciones = (
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={cerrar}
+        disabled={guardando}
+      >
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        form="comunicado-form"
+        className="btn btn-gold"
+        disabled={guardando || preparandoBg}
+      >
+        {guardando ? (
+          <Loader2 size={16} className="animate-spin-slow" />
+        ) : (
+          <Save size={16} />
+        )}
+        {comunicado ? "Guardar cambios" : "Guardar comunicado"}
+      </button>
+    </>
+  );
+
+  const formulario = (
       <form id="comunicado-form" onSubmit={guardar} noValidate>
         <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Columna de edición */}
@@ -697,6 +716,44 @@ export function ComunicadoEditorModal({
               ) : null}
             </section>
 
+            {esPaginaNuevo ? (
+              <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-line-strong bg-black/15 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-medium text-cream">
+                    <Pencil size={14} className="text-gold" />
+                    ¿Prefieres llenarlo manualmente?
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Despliega el formulario y escribe tú mismo el título, los
+                    datos y el mensaje. También se abrirá solo al aplicar una
+                    propuesta de la IA.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm shrink-0"
+                  onClick={() => setFormularioAbierto((v) => !v)}
+                  aria-expanded={formularioAbierto}
+                  aria-controls="com-formulario-manual"
+                >
+                  {formularioAbierto ? (
+                    <ChevronUp size={14} />
+                  ) : (
+                    <ChevronDown size={14} />
+                  )}
+                  {formularioAbierto
+                    ? "Ocultar formulario manual"
+                    : "Llenar manualmente"}
+                </button>
+              </div>
+            ) : null}
+
+            {mostrarFormulario ? (
+              <div
+                id="com-formulario-manual"
+                ref={formularioRef}
+                className="space-y-5"
+              >
             <div>
               <label className="field-label" htmlFor="com-titulo">
                 Título *
@@ -1216,9 +1273,12 @@ export function ComunicadoEditorModal({
                 {error}
               </p>
             ) : null}
+              </div>
+            ) : null}
           </div>
 
           {/* Columna de vista previa */}
+          {mostrarFormulario ? (
           <div className="lg:sticky lg:top-0 lg:self-start">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
@@ -1321,8 +1381,98 @@ export function ComunicadoEditorModal({
               </div>
             ) : null}
           </div>
+          ) : (
+            <aside className="panel p-5 lg:sticky lg:top-0 lg:self-start">
+              <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
+                <Sparkles size={15} /> Cómo crear tu comunicado
+              </h3>
+              <ol className="mt-4 space-y-4 text-sm leading-relaxed text-cream/80">
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
+                    1
+                  </span>
+                  <span>
+                    Describe tu idea en el asistente y elige el tono y el nivel
+                    de emojis.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
+                    2
+                  </span>
+                  <span>
+                    Pulsa <strong>Redactar propuestas</strong> y revisa las 2
+                    opciones generadas.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
+                    3
+                  </span>
+                  <span>
+                    Pulsa <strong>Aplicar propuesta</strong>: el formulario se
+                    abrirá automáticamente con todos los campos completos para
+                    que los ajustes.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">
+                    4
+                  </span>
+                  <span>
+                    Si prefieres no usar la IA, pulsa{" "}
+                    <strong>Llenar manualmente</strong> y escribe el contenido
+                    desde cero.
+                  </span>
+                </li>
+              </ol>
+              <p className="mt-4 rounded-xl border border-line/70 bg-black/15 px-3.5 py-3 text-xs leading-relaxed text-muted">
+                Nada se guarda ni se envía hasta que pulses{" "}
+                <strong className="text-cream/80">Guardar comunicado</strong>.
+                Después podrás editarlo o enviarlo por WhatsApp desde la lista.
+              </p>
+            </aside>
+          )}
         </div>
       </form>
+  );
+
+  if (variant === "page") {
+    return (
+      <div className="animate-rise">
+        <button
+          type="button"
+          onClick={cerrar}
+          disabled={guardando}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-cream/65 transition hover:text-gold-light disabled:opacity-40"
+        >
+          <ArrowLeft size={15} /> Volver a comunicados
+        </button>
+        <PageHeader
+          eyebrow="Comunicación"
+          title="Nuevo comunicado"
+          subtitle="Crea el comunicado con ayuda de la IA o llena el formulario manualmente; revisa la vista previa antes de guardarlo."
+        />
+        {formulario}
+        {mostrarFormulario ? (
+          <div className="sticky bottom-4 z-30 mt-6 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-line-strong bg-panel-deep/95 p-3 shadow-2xl backdrop-blur">
+            {acciones}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={cerrar}
+      title={comunicado ? "Editar comunicado" : "Nuevo comunicado"}
+      description="Completa los datos, agrega participantes y revisa la vista previa antes de guardar."
+      size="xl"
+      footer={acciones}
+    >
+      {formulario}
     </Modal>
   );
 }
