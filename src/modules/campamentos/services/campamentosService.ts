@@ -12,7 +12,9 @@ import type {
   JovenDisponible,
   Puntuacion,
   PuntuacionPayload,
+  RegistrarResultadoActividadPayload,
   RegistroCampamento,
+  ResultadoActividadResponse,
   SugerenciaGrupos,
   SugerirGruposPayload,
 } from "../interfaces/campamento.interface";
@@ -216,6 +218,17 @@ export const campamentosService = {
 
   async crearPuntuacion(payload: PuntuacionPayload): Promise<Puntuacion> {
     const { data } = await api.post<Puntuacion>("/puntuacion", payload);
+    return data;
+  },
+
+  async registrarResultadoActividad(
+    idActividad: number,
+    payload: RegistrarResultadoActividadPayload,
+  ): Promise<ResultadoActividadResponse> {
+    const { data } = await api.post<ResultadoActividadResponse>(
+      `/puntuacion/actividad/${idActividad}/resultado`,
+      payload,
+    );
     return data;
   },
 };

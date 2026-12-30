@@ -45,6 +45,7 @@ export interface ActividadTablero {
   nombre: string;
   descripcion: string | null;
   puntos_base: number;
+  porcentaje_reduccion: number;
   categoria: string | null;
   total_otorgado: number;
   veces_puntuada: number;

@@ -30,6 +30,7 @@ import {
   LoadingState,
 } from "../../../components/common/StateViews";
 import { formatFecha, hoyISO } from "../../../utils/format";
+import { calcularPuntosPorLugar } from "../../../utils/puntuacion";
 import { puntajesService } from "../services/puntajesService";
 import type {
   ActividadTablero,
@@ -273,7 +274,7 @@ function TarjetaActividad({ actividad }: { actividad: ActividadTablero }) {
           className={`badge shrink-0 ${
             esNegativo ? "badge-red" : "badge-gold"
           }`}
-          title="Valor base de la actividad"
+          title="Puntos del 1.er lugar"
         >
           <Star size={11} />
           {esNegativo ? "" : "+"}
@@ -283,6 +284,25 @@ function TarjetaActividad({ actividad }: { actividad: ActividadTablero }) {
       {actividad.descripcion ? (
         <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted">
           {actividad.descripcion}
+        </p>
+      ) : null}
+
+      {actividad.puntos_base > 0 ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.68rem] text-cream/45">
+          <span className="font-medium text-cream/60">Escala por lugar:</span>
+          {[1, 2, 3, 4].map((lugar) => (
+            <span key={lugar}>
+              {lugar}.º{" "}
+              {formatearPuntos(
+                calcularPuntosPorLugar(
+                  actividad.puntos_base,
+                  actividad.porcentaje_reduccion ?? 50,
+                  lugar,
+                ),
+              )}
+            </span>
+          ))}
+          <span>…</span>
         </p>
       ) : null}
 
