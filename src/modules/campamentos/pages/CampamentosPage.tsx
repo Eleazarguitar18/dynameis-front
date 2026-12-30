@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Star,
   Tent,
   Trash2,
@@ -46,6 +47,7 @@ import { AsociarJovenesModal } from "../components/AsociarJovenesModal";
 import { GrupoFormModal } from "../components/GrupoFormModal";
 import { ActividadFormModal } from "../components/ActividadFormModal";
 import { PuntuacionFormModal } from "../components/PuntuacionFormModal";
+import { GruposMasivoModal } from "../components/GruposMasivoModal";
 
 type Tab = "gestiones" | "grupos" | "actividades";
 
@@ -206,9 +208,11 @@ export default function CampamentosPage() {
   const [puntuacionOpen, setPuntuacionOpen] = useState(false);
   const [grupoParaPuntuar, setGrupoParaPuntuar] = useState<number | null>(null);
   const [asociarOpen, setAsociarOpen] = useState(false);
+  const [masivoOpen, setMasivoOpen] = useState(false);
   const [porEliminar, setPorEliminar] = useState<PorEliminar | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [quitandoJoven, setQuitandoJoven] = useState<number | null>(null);
+  const [asignandoJoven, setAsignandoJoven] = useState<number | null>(null);
   const [movimientosCompletos, setMovimientosCompletos] = useState(false);
 
   const refrescar = useCallback(() => {
@@ -463,6 +467,29 @@ export default function CampamentosPage() {
       );
     } finally {
       setQuitandoJoven(null);
+    }
+  };
+
+  const asignarGrupo = async (
+    joven: JovenCampamento,
+    idGrupo: number | null,
+  ) => {
+    if (!campamento) return;
+    setAsignandoJoven(joven.id);
+    try {
+      const data = await campamentosService.asignarGrupoJoven(
+        campamento.id,
+        joven.id,
+        idGrupo,
+      );
+      toast.success(data.message || "Grupo actualizado.");
+      refrescar();
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, "No se pudo actualizar el grupo del joven."),
+      );
+    } finally {
+      setAsignandoJoven(null);
     }
   };
 
@@ -778,48 +805,107 @@ export default function CampamentosPage() {
                     </div>
                   ) : (
                     <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                      {jovenes.map((j) => (
-                        <li
-                          key={j.id_asociacion}
-                          className="flex items-center gap-2.5 rounded-xl border border-line/60 bg-black/15 px-3 py-2.5"
-                        >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 font-display text-[0.68rem] font-semibold text-gold-light">
-                            {iniciales(j.nombre_completo)}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-cream">
-                              {j.nombre_completo}
-                            </p>
-                            <p className="mt-0.5 truncate text-[0.7rem] text-muted">
-                              {[
-                                j.alias ? `“${j.alias}”` : null,
-                                j.celular,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ") || "Sin alias ni celular"}
-                            </p>
-                          </div>
-                          {canWrite ? (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-icon btn-sm shrink-0 text-red-300 hover:text-red-200"
-                              onClick={() => void quitarJoven(j)}
-                              disabled={quitandoJoven === j.id}
-                              title="Quitar del campamento"
-                              aria-label={`Quitar a ${j.nombre_completo} del campamento`}
-                            >
-                              {quitandoJoven === j.id ? (
-                                <Loader2
-                                  size={14}
-                                  className="animate-spin-slow"
+                      {jovenes.map((j) => {
+                        const colorGrupo = j.id_grupo
+                          ? grupos.find((g) => g.id === j.id_grupo)?.color_hex ||
+                            "#e9c67c"
+                          : null;
+                        return (
+                          <li
+                            key={j.id_asociacion}
+                            className="rounded-xl border border-line/60 bg-black/15 px-3 py-2.5"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 font-display text-[0.68rem] font-semibold text-gold-light">
+                                {iniciales(j.nombre_completo)}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium text-cream">
+                                  {j.nombre_completo}
+                                </p>
+                                <p className="mt-0.5 truncate text-[0.7rem] text-muted">
+                                  {[
+                                    j.edad !== null && j.edad !== undefined
+                                      ? `${j.edad} años`
+                                      : null,
+                                    j.genero === "M" || j.genero === "F"
+                                      ? j.genero
+                                      : null,
+                                    j.alias ? `“${j.alias}”` : null,
+                                    j.celular,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || "Sin alias ni celular"}
+                                </p>
+                              </div>
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-icon btn-sm shrink-0 text-red-300 hover:text-red-200"
+                                  onClick={() => void quitarJoven(j)}
+                                  disabled={quitandoJoven === j.id}
+                                  title="Quitar del campamento"
+                                  aria-label={`Quitar a ${j.nombre_completo} del campamento`}
+                                >
+                                  {quitandoJoven === j.id ? (
+                                    <Loader2
+                                      size={14}
+                                      className="animate-spin-slow"
+                                    />
+                                  ) : (
+                                    <X size={14} />
+                                  )}
+                                </button>
+                              ) : null}
+                            </div>
+                            {canWrite && grupos.length > 0 ? (
+                              <div className="mt-2 flex items-center gap-2">
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20"
+                                  style={{
+                                    backgroundColor:
+                                      colorGrupo || "rgba(248,239,223,0.25)",
+                                  }}
+                                  aria-hidden="true"
                                 />
-                              ) : (
-                                <X size={14} />
-                              )}
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
+                                <label
+                                  className="sr-only"
+                                  htmlFor={`joven-grupo-${j.id}`}
+                                >
+                                  Grupo de {j.nombre_completo}
+                                </label>
+                                <select
+                                  id={`joven-grupo-${j.id}`}
+                                  className="field-select !py-1.5 !text-xs"
+                                  value={j.id_grupo ?? ""}
+                                  onChange={(e) =>
+                                    void asignarGrupo(
+                                      j,
+                                      e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    )
+                                  }
+                                  disabled={asignandoJoven === j.id}
+                                >
+                                  <option value="">Sin grupo</option>
+                                  {grupos.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                      {g.nombre}
+                                    </option>
+                                  ))}
+                                </select>
+                                {asignandoJoven === j.id ? (
+                                  <Loader2
+                                    size={14}
+                                    className="shrink-0 animate-spin-slow text-gold"
+                                  />
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </section>
@@ -1086,13 +1172,23 @@ export default function CampamentosPage() {
                   </p>
                 </div>
                 {canWrite ? (
-                  <button
-                    type="button"
-                    className="btn btn-gold btn-sm"
-                    onClick={abrirNuevoGrupo}
-                  >
-                    <Plus size={14} /> Nuevo grupo
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-gold btn-sm"
+                      onClick={() => setMasivoOpen(true)}
+                      disabled={jovenes.length === 0}
+                    >
+                      <Sparkles size={14} /> Creación masiva con IA
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={abrirNuevoGrupo}
+                    >
+                      <Plus size={14} /> Nuevo grupo
+                    </button>
+                  </div>
                 ) : null}
               </div>
 
@@ -1104,13 +1200,23 @@ export default function CampamentosPage() {
                     description={`Crea los grupos que participarán en «${campamento.nombre}» para comenzar a sumar puntos.`}
                     action={
                       canWrite ? (
-                        <button
-                          type="button"
-                          className="btn btn-gold btn-sm"
-                          onClick={abrirNuevoGrupo}
-                        >
-                          <Plus size={14} /> Crear grupo
-                        </button>
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-gold btn-sm"
+                            onClick={abrirNuevoGrupo}
+                          >
+                            <Plus size={14} /> Crear grupo
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setMasivoOpen(true)}
+                            disabled={jovenes.length === 0}
+                          >
+                            <Sparkles size={14} /> Creación masiva con IA
+                          </button>
+                        </div>
                       ) : undefined
                     }
                   />
@@ -1122,6 +1228,9 @@ export default function CampamentosPage() {
                     const podio = estiloPodio(posicion);
                     const PodioIcon = podio?.icon;
                     const color = g.color_hex || "#e9c67c";
+                    const integrantes = jovenes.filter(
+                      (j) => j.id_grupo === g.id,
+                    );
                     const pct = Math.max(
                       6,
                       Math.round(
@@ -1181,6 +1290,51 @@ export default function CampamentosPage() {
                               Creado {formatFecha(g.created_at)} ·{" "}
                               {g.color_hex || "Sin color"}
                             </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              {integrantes.length === 0 ? (
+                                <span className="text-[0.68rem] italic text-cream/35">
+                                  Sin integrantes asignados
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="text-[0.68rem] text-cream/45">
+                                    {integrantes.length} integrante
+                                    {integrantes.length === 1 ? "" : "s"}:
+                                  </span>
+                                  {integrantes.map((j) => (
+                                    <span
+                                      key={j.id}
+                                      className="inline-flex max-w-full items-center gap-1 rounded-full border border-line/70 bg-black/20 py-0.5 pl-2 pr-1 text-[0.68rem] text-cream/80"
+                                    >
+                                      <span className="max-w-[8.5rem] truncate">
+                                        {j.nombre_completo}
+                                      </span>
+                                      {canWrite ? (
+                                        <button
+                                          type="button"
+                                          className="rounded-full p-0.5 text-cream/45 transition hover:bg-red-400/15 hover:text-red-200 disabled:opacity-50"
+                                          onClick={() =>
+                                            void asignarGrupo(j, null)
+                                          }
+                                          disabled={asignandoJoven === j.id}
+                                          title={`Quitar a ${j.nombre_completo} de ${g.nombre}`}
+                                          aria-label={`Quitar a ${j.nombre_completo} de ${g.nombre}`}
+                                        >
+                                          {asignandoJoven === j.id ? (
+                                            <Loader2
+                                              size={11}
+                                              className="animate-spin-slow"
+                                            />
+                                          ) : (
+                                            <X size={11} />
+                                          )}
+                                        </button>
+                                      ) : null}
+                                    </span>
+                                  ))}
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
                         {canWrite ? (
@@ -1221,6 +1375,83 @@ export default function CampamentosPage() {
                   })}
                 </div>
               )}
+
+              {canWrite && jovenes.some((j) => !j.id_grupo) ? (
+                <section className="panel p-4 sm:p-5">
+                  <h2 className="flex items-center gap-2 font-display text-base font-semibold tracking-wide text-cream">
+                    <Users size={16} className="text-gold" /> Jóvenes sin grupo
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {jovenes.filter((j) => !j.id_grupo).length} joven
+                    {jovenes.filter((j) => !j.id_grupo).length === 1
+                      ? ""
+                      : "es"}{" "}
+                    aún no tiene
+                    {jovenes.filter((j) => !j.id_grupo).length === 1
+                      ? ""
+                      : "n"}{" "}
+                    grupo. Asígnalos manualmente; no hay límite de integrantes
+                    por grupo.
+                  </p>
+                  <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {jovenes
+                      .filter((j) => !j.id_grupo)
+                      .map((j) => (
+                        <li
+                          key={j.id}
+                          className="flex items-center gap-2.5 rounded-xl border border-line/60 bg-black/15 px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm text-cream/90">
+                              {j.nombre_completo}
+                            </p>
+                            <p className="truncate text-[0.68rem] text-muted">
+                              {[
+                                j.edad !== null && j.edad !== undefined
+                                  ? `${j.edad} años`
+                                  : null,
+                                j.genero === "M" || j.genero === "F"
+                                  ? j.genero
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "Sin datos"}
+                            </p>
+                          </div>
+                          <label
+                            className="sr-only"
+                            htmlFor={`sin-grupo-${j.id}`}
+                          >
+                            Asignar grupo a {j.nombre_completo}
+                          </label>
+                          <select
+                            id={`sin-grupo-${j.id}`}
+                            className="field-select !w-auto max-w-[10.5rem] !py-1.5 !text-xs"
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value === "") return;
+                              void asignarGrupo(j, Number(e.target.value));
+                            }}
+                            disabled={
+                              asignandoJoven === j.id || grupos.length === 0
+                            }
+                          >
+                            <option value="">
+                              {grupos.length === 0
+                                ? "Crea un grupo primero"
+                                : "Asignar a..."}
+                            </option>
+                            {grupos.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.nombre}
+                              </option>
+                            ))}
+                          </select>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
+              ) : null}
 
               {eliminados.length > 0 ? (
                 <div className="panel p-5">
@@ -1441,6 +1672,20 @@ export default function CampamentosPage() {
             yaAsociados={jovenes.map((j) => j.id)}
             onClose={() => setAsociarOpen(false)}
             onSaved={() => refrescar()}
+          />
+
+          <GruposMasivoModal
+            open={masivoOpen}
+            campamentoId={campamento.id}
+            nombreCampamento={campamento.nombre}
+            jovenes={jovenes}
+            gruposExistentes={grupos}
+            onClose={() => setMasivoOpen(false)}
+            onCreated={(respuesta) => {
+              toast.success(respuesta.message);
+              setMasivoOpen(false);
+              refrescar();
+            }}
           />
         </>
       )}

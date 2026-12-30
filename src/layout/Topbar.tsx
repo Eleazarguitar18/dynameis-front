@@ -10,6 +10,7 @@ const TITULOS: Array<{ prefijo: string; titulo: string }> = [
   { prefijo: "/jovenes", titulo: "Jóvenes" },
   { prefijo: "/comunicados", titulo: "Comunicados" },
   { prefijo: "/campamentos", titulo: "Campamentos" },
+  { prefijo: "/mi-campamento", titulo: "Mis puntajes" },
   { prefijo: "/whatsapp", titulo: "WhatsApp y Pablo" },
   { prefijo: "/usuarios", titulo: "Usuarios" },
   { prefijo: "/configuracion", titulo: "Configuración" },
@@ -20,7 +21,7 @@ interface TopbarProps {
 }
 
 export function Topbar({ onOpenSidebar }: TopbarProps) {
-  const { user } = useAuth();
+  const { user, isParticipante } = useAuth();
   const { pathname } = useLocation();
   const titulo =
     TITULOS.find((t) => pathname.startsWith(t.prefijo))?.titulo ?? "Dynameis";
@@ -48,7 +49,7 @@ export function Topbar({ onOpenSidebar }: TopbarProps) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <WhatsAppStatusPill />
+          {!isParticipante ? <WhatsAppStatusPill /> : null}
           <ThemeToggle />
           <div className="flex items-center gap-2 rounded-full border border-line bg-black/20 py-1 pl-1 pr-3">
             <div className="flex h-7 w-7 items-center justify-center rounded-full border border-gold/30 bg-gold/10 font-display text-[0.66rem] font-semibold text-gold-light">

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { ThemeProvider } from "./context/ThemeProvider";
 import { ToastProvider } from "./components/ui/Toast";
@@ -41,6 +41,22 @@ const UsuariosPage = lazy(
 const ConfiguracionPage = lazy(
   () => import("./modules/configuracion/pages/ConfiguracionPage"),
 );
+const PublicScoreboardPage = lazy(
+  () => import("./modules/puntajes/pages/PublicScoreboardPage"),
+);
+const ParticipantePage = lazy(
+  () => import("./modules/puntajes/pages/ParticipantePage"),
+);
+
+function HomeRedirect() {
+  const { user } = useAuth();
+  return (
+    <Navigate
+      to={user?.roleName === "Participante" ? "/mi-campamento" : "/dashboard"}
+      replace
+    />
+  );
+}
 
 function RouteFallback() {
   return (
@@ -66,13 +82,49 @@ export default function App() {
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/recuperar" element={<RecoverPage />} />
+                <Route path="/puntajes" element={<PublicScoreboardPage />} />
 
                 <Route element={<ProtectedRoute />}>
                   <Route element={<AppLayout />}>
-                    <Route index element={<Navigate to="/dashboard" replace />} />
-                    <Route path="/dashboard" element={<DashboardPage />} />
-                    <Route path="/jovenes" element={<JovenesPage />} />
-                    <Route path="/comunicados" element={<ComunicadosPage />} />
+                    <Route index element={<HomeRedirect />} />
+                    <Route
+                      path="/mi-campamento"
+                      element={
+                        <RoleGuard roles={["Participante"]}>
+                          <ParticipantePage />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="/dashboard"
+                      element={
+                        <RoleGuard
+                          roles={["Administrador", "Operador", "Usuario"]}
+                        >
+                          <DashboardPage />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="/jovenes"
+                      element={
+                        <RoleGuard
+                          roles={["Administrador", "Operador", "Usuario"]}
+                        >
+                          <JovenesPage />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="/comunicados"
+                      element={
+                        <RoleGuard
+                          roles={["Administrador", "Operador", "Usuario"]}
+                        >
+                          <ComunicadosPage />
+                        </RoleGuard>
+                      }
+                    />
                     <Route
                       path="/comunicados/nuevo"
                       element={
@@ -97,7 +149,16 @@ export default function App() {
                         </RoleGuard>
                       }
                     />
-                    <Route path="/campamentos" element={<CampamentosPage />} />
+                    <Route
+                      path="/campamentos"
+                      element={
+                        <RoleGuard
+                          roles={["Administrador", "Operador", "Usuario"]}
+                        >
+                          <CampamentosPage />
+                        </RoleGuard>
+                      }
+                    />
                     <Route
                       path="/whatsapp"
                       element={

@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { api, getApiErrorMessage, tokenStore } from "../api/http";
 
-export type RolNombre = "Administrador" | "Operador" | "Usuario";
+export type RolNombre = "Administrador" | "Operador" | "Usuario" | "Participante";
 
 export interface UsuarioSesion {
   id: number;
@@ -35,12 +35,13 @@ interface LoginResponse {
 interface AuthContextValue {
   user: UsuarioSesion | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<UsuarioSesion>;
   logout: () => void;
   refreshProfile: () => Promise<void>;
   isAdmin: boolean;
   canWrite: boolean;
   canManageWhatsapp: boolean;
+  isParticipante: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -107,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       tokenStore.set(data.access_token, data.refresh_token);
       setUser(data.user);
+      return data.user;
     } catch (error) {
       throw new Error(
         getApiErrorMessage(error, "No se pudo iniciar sesión."),
@@ -123,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const roleName = user?.roleName ?? "";
     const isAdmin = roleName === "Administrador";
     const canWrite = isAdmin || roleName === "Operador";
+    const isParticipante = roleName === "Participante";
     return {
       user,
       loading,
@@ -132,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       canWrite,
       canManageWhatsapp: isAdmin,
+      isParticipante,
     };
   }, [user, loading, login, logout, refreshProfile]);
 

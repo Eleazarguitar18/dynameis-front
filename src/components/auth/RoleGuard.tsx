@@ -11,8 +11,9 @@ interface RoleGuardProps {
 }
 
 export function RoleGuard({ roles, children, fallback }: RoleGuardProps) {
-  const { user } = useAuth();
+  const { user, isParticipante } = useAuth();
   const roleName = (user?.roleName ?? "") as RolNombre;
+  const inicio = isParticipante ? "/mi-campamento" : "/dashboard";
   if (!roles.includes(roleName)) {
     if (fallback) return <>{fallback}</>;
     return (
@@ -27,8 +28,8 @@ export function RoleGuard({ roles, children, fallback }: RoleGuardProps) {
           Tu rol actual no tiene permisos para esta sección. Si necesitas
           acceso, solicítalo a un administrador.
         </p>
-        <Link to="/dashboard" className="btn btn-ghost mt-5">
-          Volver al panel
+        <Link to={inicio} className="btn btn-ghost mt-5">
+          {isParticipante ? "Ir a mis puntajes" : "Volver al panel"}
         </Link>
       </div>
     );
