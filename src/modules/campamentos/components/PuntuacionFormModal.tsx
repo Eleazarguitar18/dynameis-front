@@ -183,10 +183,14 @@ export function PuntuacionFormModal({
               <option value={0}>Sin actividad asociada</option>
               {actividades.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.nombre} (±{a.puntos_base} pts)
+                  {a.nombre} · 1.º {a.puntos_base} pts
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+              Para repartir puntos por lugares entre todos los grupos, usa
+              «Resultado de actividad».
+            </p>
           </div>
 
           <div>

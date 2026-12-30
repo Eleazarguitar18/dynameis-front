@@ -45,6 +45,7 @@ export interface Actividad {
   nombre: string;
   descripcion: string | null;
   puntos_base: number;
+  porcentaje_reduccion: number;
   categoria: string | null;
   id_campamento: number | null;
   estado: boolean;
@@ -56,6 +57,7 @@ export interface ActividadPayload {
   nombre: string;
   descripcion?: string;
   puntos_base: number;
+  porcentaje_reduccion?: number;
   categoria?: string;
   id_campamento?: number | null;
 }
@@ -80,6 +82,33 @@ export interface PuntuacionPayload {
   id_grupo: number;
   id_actividad?: number;
   url_evidencia?: string;
+}
+
+export interface ResultadoActividadItemPayload {
+  id_grupo: number;
+  posicion: number;
+}
+
+export interface RegistrarResultadoActividadPayload {
+  resultados: ResultadoActividadItemPayload[];
+}
+
+export interface ResultadoActividadResponse {
+  message: string;
+  id_actividad: number;
+  actividad: {
+    id: number;
+    nombre: string;
+    puntos_base: number;
+    porcentaje_reduccion: number;
+  };
+  reemplazados: number;
+  resultados: Array<{
+    id_grupo: number;
+    grupo_nombre: string;
+    posicion: number;
+    monto: number;
+  }>;
 }
 
 export interface JovenCampamento {

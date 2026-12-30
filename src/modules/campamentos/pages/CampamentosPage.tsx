@@ -17,6 +17,7 @@ import {
   Star,
   Tent,
   Trash2,
+  Trophy,
   UserPlus,
   Users,
   X,
@@ -33,6 +34,10 @@ import { getApiErrorMessage } from "../../../api/http";
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
 import { formatFecha, hoyISO, iniciales } from "../../../utils/format";
+import {
+  calcularPuntosPorLugar,
+  formatearPuntosLugar,
+} from "../../../utils/puntuacion";
 import { campamentosService } from "../services/campamentosService";
 import type {
   Actividad,
@@ -48,6 +53,7 @@ import { GrupoFormModal } from "../components/GrupoFormModal";
 import { ActividadFormModal } from "../components/ActividadFormModal";
 import { PuntuacionFormModal } from "../components/PuntuacionFormModal";
 import { GruposMasivoModal } from "../components/GruposMasivoModal";
+import { ResultadoActividadModal } from "../components/ResultadoActividadModal";
 
 type Tab = "gestiones" | "grupos" | "actividades";
 
@@ -207,6 +213,10 @@ export default function CampamentosPage() {
   );
   const [puntuacionOpen, setPuntuacionOpen] = useState(false);
   const [grupoParaPuntuar, setGrupoParaPuntuar] = useState<number | null>(null);
+  const [resultadoOpen, setResultadoOpen] = useState(false);
+  const [actividadParaResultado, setActividadParaResultado] = useState<
+    number | null
+  >(null);
   const [asociarOpen, setAsociarOpen] = useState(false);
   const [masivoOpen, setMasivoOpen] = useState(false);
   const [porEliminar, setPorEliminar] = useState<PorEliminar | null>(null);
@@ -375,6 +385,11 @@ export default function CampamentosPage() {
   const abrirPuntuar = (idGrupo?: number) => {
     setGrupoParaPuntuar(idGrupo ?? null);
     setPuntuacionOpen(true);
+  };
+
+  const abrirResultadoActividad = (idActividad?: number) => {
+    setActividadParaResultado(idActividad ?? null);
+    setResultadoOpen(true);
   };
 
   const confirmarEliminar = async () => {
@@ -555,6 +570,23 @@ export default function CampamentosPage() {
             ) : null}
             {canWrite ? (
               <>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => abrirResultadoActividad()}
+                  disabled={
+                    !campamento ||
+                    grupos.length === 0 ||
+                    actividades.length === 0
+                  }
+                  title={
+                    actividades.length === 0
+                      ? "Crea una actividad para registrar su resultado"
+                      : "Reparte puntos por lugar entre todos los grupos"
+                  }
+                >
+                  <Trophy size={15} /> Resultado de actividad
+                </button>
                 <button
                   type="button"
                   className="btn btn-ghost"
@@ -1552,7 +1584,7 @@ export default function CampamentosPage() {
                         <tr>
                           <th>Actividad</th>
                           <th>Categoría</th>
-                          <th>Puntos base</th>
+                          <th>Puntos por lugar</th>
                           <th className="text-right">Acciones</th>
                         </tr>
                       </thead>
@@ -1582,13 +1614,36 @@ export default function CampamentosPage() {
                             </td>
                             <td>
                               <span className="font-display text-base font-semibold text-gold-light">
-                                ±{a.puntos_base}
+                                {formatearPuntosLugar(a.puntos_base)} pts
                               </span>
+                              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.68rem] text-cream/45">
+                                {[1, 2, 3, 4].map((lugar) => (
+                                  <span key={lugar}>
+                                    {lugar}.º{" "}
+                                    {formatearPuntosLugar(
+                                      calcularPuntosPorLugar(
+                                        Number(a.puntos_base || 0),
+                                        Number(a.porcentaje_reduccion ?? 50),
+                                        lugar,
+                                      ),
+                                    )}
+                                  </span>
+                                ))}
+                              </p>
                             </td>
                             <td>
                               <div className="flex items-center justify-end gap-1.5">
                                 {canWrite ? (
                                   <>
+                                    <button
+                                      type="button"
+                                      className="btn btn-ghost btn-sm"
+                                      onClick={() => abrirResultadoActividad(a.id)}
+                                      title={`Registrar resultado de ${a.nombre}`}
+                                      aria-label={`Registrar resultado de ${a.nombre}`}
+                                    >
+                                      <Trophy size={14} /> Resultado
+                                    </button>
                                     <button
                                       type="button"
                                       className="btn btn-ghost btn-icon btn-sm"
@@ -1662,6 +1717,17 @@ export default function CampamentosPage() {
             actividades={actividades}
             grupoPreseleccionado={grupoParaPuntuar}
             onClose={() => setPuntuacionOpen(false)}
+            onSaved={() => refrescar()}
+          />
+
+          <ResultadoActividadModal
+            open={resultadoOpen}
+            grupos={grupos}
+            actividades={actividades}
+            nombreCampamento={campamento.nombre}
+            actividadPreseleccionada={actividadParaResultado}
+            puntuaciones={registro?.puntuaciones ?? []}
+            onClose={() => setResultadoOpen(false)}
             onSaved={() => refrescar()}
           />
 
