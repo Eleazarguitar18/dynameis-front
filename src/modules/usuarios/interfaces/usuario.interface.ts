@@ -43,6 +43,7 @@ export interface CrearUsuarioPayload {
   password?: string;
   id_role: number;
   celular?: string;
+  id_persona?: number;
 }
 
 export type ActualizarUsuarioPayload = Partial<CrearUsuarioPayload> & {

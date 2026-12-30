@@ -9,6 +9,7 @@ import {
   Settings,
   ShieldCheck,
   Tent,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -26,11 +27,34 @@ interface NavItem {
   roles?: RolNombre[];
 }
 
+const ROLES_GESTION: RolNombre[] = ["Administrador", "Operador", "Usuario"];
+
 const GRUPO_GENERAL: NavItem[] = [
-  { to: "/dashboard", label: "Panel", icon: LayoutDashboard },
-  { to: "/jovenes", label: "Jóvenes", icon: Users },
-  { to: "/comunicados", label: "Comunicados", icon: Megaphone },
-  { to: "/campamentos", label: "Campamentos", icon: Tent },
+  {
+    to: "/dashboard",
+    label: "Panel",
+    icon: LayoutDashboard,
+    roles: ROLES_GESTION,
+  },
+  { to: "/jovenes", label: "Jóvenes", icon: Users, roles: ROLES_GESTION },
+  {
+    to: "/comunicados",
+    label: "Comunicados",
+    icon: Megaphone,
+    roles: ROLES_GESTION,
+  },
+  {
+    to: "/campamentos",
+    label: "Campamentos",
+    icon: Tent,
+    roles: ROLES_GESTION,
+  },
+  {
+    to: "/mi-campamento",
+    label: "Mis puntajes",
+    icon: Trophy,
+    roles: ["Participante"],
+  },
 ];
 
 const GRUPO_ADMIN: NavItem[] = [
@@ -65,6 +89,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   const rol = (user?.roleName ?? "") as RolNombre;
+  const itemsGeneral = GRUPO_GENERAL.filter(
+    (item) => !item.roles || item.roles.includes(rol),
+  );
   const itemsAdmin = GRUPO_ADMIN.filter(
     (item) => !item.roles || item.roles.includes(rol),
   );
@@ -132,9 +159,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <p className="px-3 pb-2 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-cream/35">
-            Comunidad
+            {rol === "Participante" ? "Mi campamento" : "Comunidad"}
           </p>
-          <div className="space-y-1">{GRUPO_GENERAL.map(renderItem)}</div>
+          <div className="space-y-1">{itemsGeneral.map(renderItem)}</div>
 
           {itemsAdmin.length ? (
             <>

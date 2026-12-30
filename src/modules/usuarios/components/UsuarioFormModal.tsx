@@ -5,6 +5,8 @@ import { Modal } from "../../../components/ui/Modal";
 import { useToast } from "../../../components/ui/Toast";
 import { getApiErrorMessage } from "../../../api/http";
 import { usuariosService } from "../services/usuariosService";
+import { campamentosService } from "../../campamentos/services/campamentosService";
+import type { JovenDisponible } from "../../campamentos/interfaces/campamento.interface";
 import type {
   ActualizarUsuarioPayload,
   CrearUsuarioPayload,
@@ -28,6 +30,9 @@ function descripcionRol(nombre: string): string {
   if (nombre === "Operador") {
     return "Crea y edita jóvenes, comunicados y campamentos; no gestiona usuarios ni WhatsApp.";
   }
+  if (nombre === "Participante") {
+    return "Joven del campamento: ve en tiempo real los puntajes de los grupos y el valor de cada actividad.";
+  }
   return "Solo lectura del panel, jóvenes, comunicados y campamentos.";
 }
 
@@ -47,8 +52,36 @@ export function UsuarioFormModal({
   const [idRol, setIdRol] = useState<number>(0);
   const [password, setPassword] = useState("");
   const [estado, setEstado] = useState(true);
+  const [idPersonaVinculada, setIdPersonaVinculada] = useState<number>(0);
+  const [jovenesDisponibles, setJovenesDisponibles] = useState<
+    JovenDisponible[]
+  >([]);
+  const [cargandoJovenes, setCargandoJovenes] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const rolSeleccionado = roles.find((r) => r.id === idRol);
+  const esParticipante = rolSeleccionado?.nombre === "Participante";
+
+  useEffect(() => {
+    if (!open || !esParticipante) return;
+    let activo = true;
+    setCargandoJovenes(true);
+    void campamentosService
+      .jovenesDisponibles()
+      .then((lista) => {
+        if (activo) setJovenesDisponibles(lista);
+      })
+      .catch(() => {
+        if (activo) setJovenesDisponibles([]);
+      })
+      .finally(() => {
+        if (activo) setCargandoJovenes(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [open, esParticipante]);
 
   useEffect(() => {
     if (!open) return;
@@ -61,6 +94,7 @@ export function UsuarioFormModal({
       setEmail(usuario.email);
       setCelular(usuario.persona?.celular ?? "");
       setIdRol(usuario.role.id);
+      setIdPersonaVinculada(usuario.persona?.id ?? 0);
       setEstado(usuario.estado);
     } else {
       setNombres("");
@@ -71,13 +105,28 @@ export function UsuarioFormModal({
       const rolPorDefecto =
         roles.find((r) => r.nombre === "Usuario") ?? roles[0];
       setIdRol(rolPorDefecto?.id ?? 0);
+      setIdPersonaVinculada(0);
       setEstado(true);
     }
   }, [open, usuario, roles]);
 
+  const seleccionarJoven = (personaId: number) => {
+    setIdPersonaVinculada(personaId);
+    const joven = jovenesDisponibles.find((j) => j.id_persona === personaId);
+    if (!joven) return;
+    setNombres(joven.nombres);
+    setPApellido(joven.p_apellido);
+    setSApellido(joven.s_apellido ?? "");
+    setCelular(joven.celular ?? "");
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    if (esParticipante && !idPersonaVinculada) {
+      setError("Selecciona el joven al que pertenece esta cuenta.");
+      return;
+    }
     if (!nombres.trim() || !pApellido.trim()) {
       setError("Los nombres y el apellido paterno son obligatorios.");
       return;
@@ -106,6 +155,9 @@ export function UsuarioFormModal({
           id_role: idRol,
           estado,
         };
+        if (esParticipante && idPersonaVinculada) {
+          payload.id_persona = idPersonaVinculada;
+        }
         if (password.trim()) payload.password = password.trim();
         await usuariosService.actualizar(usuario.id, payload);
         toast.success("Usuario actualizado correctamente.");
@@ -119,6 +171,9 @@ export function UsuarioFormModal({
           celular: celular.trim() || undefined,
           id_role: idRol,
         };
+        if (esParticipante && idPersonaVinculada) {
+          payload.id_persona = idPersonaVinculada;
+        }
         if (password.trim()) payload.password = password.trim();
         const res = await usuariosService.crear(payload);
         toast.success("Usuario creado correctamente.");
@@ -309,6 +364,45 @@ export function UsuarioFormModal({
             </div>
           )}
         </section>
+
+        {esParticipante ? (
+          <>
+            <div className="gold-rule" />
+            <section>
+              <h3 className="mb-3 font-display text-sm font-semibold uppercase tracking-[0.14em] text-gold-light">
+                Joven vinculado
+              </h3>
+              <label className="field-label" htmlFor="us-joven">
+                Joven del campamento *
+              </label>
+              <select
+                id="us-joven"
+                className="field-select"
+                value={idPersonaVinculada || ""}
+                onChange={(e) => seleccionarJoven(Number(e.target.value))}
+                disabled={cargandoJovenes}
+                required
+              >
+                <option value="">
+                  {cargandoJovenes
+                    ? "Cargando jóvenes..."
+                    : "Selecciona un joven"}
+                </option>
+                {jovenesDisponibles.map((j) => (
+                  <option key={j.id_persona} value={j.id_persona}>
+                    {j.nombre_completo}
+                    {j.alias ? ` (${j.alias})` : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                El participante verá resaltado el grupo al que pertenezca este
+                joven en el tablero de su campamento. Los datos de la persona
+                se toman del joven seleccionado.
+              </p>
+            </section>
+          </>
+        ) : null}
 
         <div className="gold-rule" />
 

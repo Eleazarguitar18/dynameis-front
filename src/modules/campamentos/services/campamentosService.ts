@@ -2,14 +2,19 @@ import { api } from "../../../api/http";
 import type {
   Actividad,
   ActividadPayload,
+  AsignarGrupoResponse,
   Campamento,
   CampamentoPayload,
+  CrearGruposMasivoPayload,
+  CrearGruposMasivoResponse,
   Grupo,
   GrupoPayload,
   JovenDisponible,
   Puntuacion,
   PuntuacionPayload,
   RegistroCampamento,
+  SugerenciaGrupos,
+  SugerirGruposPayload,
 } from "../interfaces/campamento.interface";
 
 function filtroCampamento(idCampamento?: number | null) {
@@ -85,6 +90,40 @@ export const campamentosService = {
   ): Promise<{ message: string }> {
     const { data } = await api.delete<{ message: string }>(
       `/campamento/${idCampamento}/jovenes/${idJoven}`,
+    );
+    return data;
+  },
+
+  async asignarGrupoJoven(
+    idCampamento: number,
+    idJoven: number,
+    idGrupo: number | null,
+  ): Promise<AsignarGrupoResponse> {
+    const { data } = await api.patch<AsignarGrupoResponse>(
+      `/campamento/${idCampamento}/jovenes/${idJoven}/grupo`,
+      { id_grupo: idGrupo },
+    );
+    return data;
+  },
+
+  async sugerirGrupos(
+    idCampamento: number,
+    payload: SugerirGruposPayload,
+  ): Promise<SugerenciaGrupos> {
+    const { data } = await api.post<SugerenciaGrupos>(
+      `/campamento/${idCampamento}/grupos/sugerir`,
+      payload,
+    );
+    return data;
+  },
+
+  async crearGruposMasivo(
+    idCampamento: number,
+    payload: CrearGruposMasivoPayload,
+  ): Promise<CrearGruposMasivoResponse> {
+    const { data } = await api.post<CrearGruposMasivoResponse>(
+      `/campamento/${idCampamento}/grupos/masivo`,
+      payload,
     );
     return data;
   },

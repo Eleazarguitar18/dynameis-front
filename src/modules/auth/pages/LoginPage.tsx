@@ -1,7 +1,15 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Trophy,
+} from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { Logo } from "../../../components/common/Logo";
 import { ThemeToggle } from "../../../components/common/ThemeToggle";
@@ -19,7 +27,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!loading && user) {
-    return <Navigate to={from || "/dashboard"} replace />;
+    const destino =
+      user.roleName === "Participante"
+        ? "/mi-campamento"
+        : from && from !== "/login"
+          ? from
+          : "/dashboard";
+    return <Navigate to={destino} replace />;
   }
 
   const submit = async (event: FormEvent) => {
@@ -27,10 +41,14 @@ export default function LoginPage() {
     setError(null);
     setEnviando(true);
     try {
-      await login(email, password);
-      navigate(from && from !== "/login" ? from : "/dashboard", {
-        replace: true,
-      });
+      const usuario = await login(email, password);
+      const destino =
+        usuario.roleName === "Participante"
+          ? "/mi-campamento"
+          : from && from !== "/login"
+            ? from
+            : "/dashboard";
+      navigate(destino, { replace: true });
     } catch (err) {
       setError(
         err instanceof Error
@@ -216,6 +234,13 @@ export default function LoginPage() {
                 className="font-medium text-gold-light underline-offset-4 transition hover:text-gold hover:underline"
               >
                 ¿Olvidaste tu contraseña?
+              </Link>
+              <Link
+                to="/puntajes"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-cream/80 underline-offset-4 transition hover:text-gold hover:underline"
+              >
+                <Trophy size={14} className="text-gold" /> Ver puntajes del
+                campamento en vivo
               </Link>
               <p className="text-xs leading-relaxed text-cream/40">
                 Las cuentas son creadas por un administrador. Si no tienes

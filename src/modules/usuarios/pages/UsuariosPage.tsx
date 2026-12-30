@@ -38,6 +38,7 @@ import { CredencialesModal } from "../components/CredencialesModal";
 function claseRol(nombre: string): string {
   if (nombre === "Administrador") return "badge-gold";
   if (nombre === "Operador") return "badge-blue";
+  if (nombre === "Participante") return "badge-green";
   return "badge-muted";
 }
 
@@ -240,7 +241,9 @@ export default function UsuariosPage() {
             <strong className="font-medium text-cream/90">Operador:</strong>{" "}
             crea y edita jóvenes, comunicados y campamentos.{" "}
             <strong className="font-medium text-cream/90">Usuario:</strong> solo
-            lectura.
+            lectura.{" "}
+            <strong className="font-medium text-cream/90">Participante:</strong>{" "}
+            ve en tiempo real los puntajes y actividades de su campamento.
           </p>
         </div>
         <div className="relative">
