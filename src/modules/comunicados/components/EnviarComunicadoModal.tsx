@@ -693,10 +693,17 @@ export function EnviarComunicadoModal({
         ) : null}
 
         <div className="rounded-xl border border-line/70 bg-black/15 px-3.5 py-3 text-xs leading-relaxed text-muted">
-          Los envíos se procesan en cola, uno por uno, con pausas aleatorias,
-          simulación de escritura y un límite diario para cuidar la cuenta de
-          WhatsApp. Recibirás el progreso en tiempo real y podrás reintentar
-          los destinos fallidos desde el detalle del envío.
+          <p>
+            Los envíos se procesan en cola, uno por uno, con pausas humanas,
+            simulación de escritura y un límite diario para cuidar la cuenta de
+            WhatsApp. Recibirás el progreso en tiempo real y podrás reintentar
+            los destinos fallidos desde el detalle del envío.
+          </p>
+          <p className="mt-1.5">
+            Recomendación anti-bloqueo: guarda el número del bot en la agenda de
+            WhatsApp de los administradores y anima a los destinatarios a hacer
+            lo mismo.
+          </p>
         </div>
 
         {error ? (

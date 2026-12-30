@@ -337,6 +337,20 @@ export default function WhatsappPage() {
         subtitle="Vincula el número de la comunidad para enviar comunicados y permitir que Pablo responda consultas por WhatsApp."
       />
 
+      <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] px-4 py-3 text-sm text-amber-100/90">
+        <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-300" />
+        <div>
+          <p className="font-medium text-amber-100">
+            Recomendación anti-bloqueo
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-amber-100/75">
+            Pide a los administradores y a los jóvenes que guarden el número de
+            la comunidad en su agenda de WhatsApp. Los mensajes de contactos
+            guardados tienen menos riesgo de ser marcados como spam.
+          </p>
+        </div>
+      </div>
+
       <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
         {/* Conexión */}
         <section className="panel p-5 sm:p-6">
